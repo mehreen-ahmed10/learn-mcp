@@ -1,18 +1,3 @@
-# Step 00 – Readiness Check
-
-## Environment
-- Git: Installed
-- GitHub Desktop: Installed
-- Repository: learn-mcp
-- Branch: main
-- Local path: D:\learn-mcp
-- Node.js: 26.15.0
-- npm: 11.21.3
-- Git: 2.54.0.windows.1
-- Wrangler: 4.173.1
-
-## Readiness Checks
-
 # Step 00: Readiness Check
 
 ## Tool Versions
