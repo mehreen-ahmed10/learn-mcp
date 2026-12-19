@@ -31,8 +31,17 @@ The KV namespace was created once with `npx.cmd wrangler kv namespace create lea
 
 ### claude.ai
 
+First test (17 December):
+
 - The **+** menu showed the **Summarise my notes** prompt, and running it worked: Claude listed and read the notes and summarised them.
-- The menu did **not** list my notes as resources, so I couldn't attach a note there. Claude read the notes with `get_note` instead, which is why that tool stays.
+- The menu did **not** list my notes as resources, so I couldn't attach a note there. Claude read the notes with `get_note` instead.
+
+Retest after the redeploy with the fixed prompt wording (19 December):
+
+- I saved a new call note ("Ali at Karachi Foods wants a price list on Friday", account Karachi Foods), and it was saved under the Karachi Foods account.
+- **Summarise my notes** with the tag `Karachi Foods` summarised only the Karachi Foods notes.
+- This time my note **did** show up as a resource: under **+** > **Plugins** > **Files**, "Call with Ali at Karachi Foods" was listed by its title, and I could attach it to the chat.
+- Only one title was listed, although two Karachi Foods notes exist. The MCP Inspector showed why: both notes are titled "Call with Ali at Karachi Foods", so the menu shows what looks like one entry. Each note still has its own `note://` address.
 
 ### MCP Inspector
 
@@ -40,16 +49,28 @@ The KV namespace was created once with `npx.cmd wrangler kv namespace create lea
 - **Prompts:** `summarize_notes` was listed, and **Get Prompt** with the tag `Karachi Foods` built the message.
 - The message first said "whose kind is "Karachi Foods" or whose account…", which read oddly for an account name. I fixed the wording: an account tag now says "only my notes for the account "Karachi Foods"", and a kind tag such as `follow_up` says "only my follow_up notes". The tests check both.
 
+Retest after the redeploy (19 December):
+
+- The Inspector connected to the live URL over Streamable HTTP. It showed **MCP 2025-11-25**, so it used the older protocol version, and my server still answered it (the SDK keeps a fallback for older clients).
+- **List Resources** showed 2 resources, both titled "Call with Ali at Karachi Foods". Opening one returned the note as `text/markdown`.
+- **Get Prompt** for `summarize_notes` with the tag `Karachi Foods` returned the fixed wording: "Summarise only my notes for the account "Karachi Foods"".
+
 ### ChatGPT (developer mode)
 
 - ChatGPT showed only the **tools**. I saw no menu for prompts or resources.
 - "Summarise my notes for Karachi Foods" called `list_notes` and `get_note` and summarised two Karachi Foods notes. They were duplicates, because an earlier ChatGPT chat had already saved the same note a second time.
 
+Retest after the redeploy (19 December):
+
+- "Summarise my notes for Karachi Foods." worked for 7 seconds, read both Karachi Foods notes and pointed out that they were duplicates of the same call.
+- **It added dates the notes don't contain.** It gave the date of the call as "December 17, 2026" and the deadline as "Friday, December 18, 2026". The notes only say Ali wants the price list "on Friday". December 17 is when the older note was saved (not necessarily when the call happened), and the newest note was saved on December 19, when "Friday" would mean December 25. So ChatGPT guessed the dates and presented them as facts. That's a hallucination, and the reason the prompt tells the model to "use only what the notes say". A rep should check dates against the note before sending anything to a customer.
+
 ## Screenshots
 
-- `claude.png`: claude.ai running the **Summarise my notes** prompt from the **+** menu.
+- `claude.png`: claude.ai running the **Summarise my notes** prompt from the **+** menu, summarising only the Karachi Foods notes.
+- `claude-resource.png` (optional extra): the note "Call with Ali at Karachi Foods" under **+** > **Plugins** > **Files**.
 - `chatgpt.png`: ChatGPT summarising the Karachi Foods notes, with **"Worked for 7s"** opened to show the `list_notes` and `get_note` calls.
-- `inspector.png` (optional extra): the MCP Inspector reading a `note://` resource, since neither chat app let me attach one.
+- `inspector.png` (optional extra): the MCP Inspector reading a `note://` resource.
 
 ## Why MCP prompts are rarely used today
 
@@ -89,7 +110,7 @@ The rule I used: **the model decides** → tool; **the app or user attaches data
 
 ### Overlaps, and why they stay
 
-- **`get_note` and `note://{id}` return the same note.** That's on purpose. The tool is for when the model decides it needs a note; the resource is for when the user decides to attach one. In my tests neither claude.ai nor ChatGPT let me attach a note as a resource (only the MCP Inspector could read one), and the model can't read a resource the user didn't attach, so removing `get_note` would leave those clients unable to read a note.
+- **`get_note` and `note://{id}` return the same note.** That's on purpose. The tool is for when the model decides it needs a note; the resource is for when the user decides to attach one. In my tests ChatGPT never offered resources, and claude.ai listed them only on my second try (under + > Plugins > Files). The model can't read a resource the user didn't attach, so removing `get_note` would leave those clients unable to read a note.
 - **`list_notes` and `resources/list` both list notes.** The tool pages through all notes; the resource list shows only the newest 50 for a picker. Both read the same KV metadata, so they never disagree.
 
 ### What should move
