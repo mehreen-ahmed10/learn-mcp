@@ -20,7 +20,7 @@ const handler = createMcpHandler(() => {
   );
   // The notes live in Workers KV (the NOTES binding), never in this Worker's memory.
   // After a create or delete, tell clients listening on this handler that the resource list changed.
-  registerTools(server, env.NOTES, () => handler.notify.resourcesChanged());
+  registerTools(server, env.NOTES, env.AUTH_DB, () => handler.notify.resourcesChanged());
   registerResources(server, env.NOTES);
   // The prompt only builds a message, so it needs no access to the notes.
   registerPrompts(server);

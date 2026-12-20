@@ -1,4 +1,5 @@
 import { type McpServer, ResourceNotFoundError, ResourceTemplate } from "@modelcontextprotocol/server";
+import { identityFrom } from "./auth/identity";
 import { NOTE_ID_PATTERN, type Note, type NoteSummary, getNote, listNotes } from "./notes-store";
 
 // Resources are read-only data with an address. Unlike a tool, the model doesn't call a
@@ -32,8 +33,9 @@ export function registerResources(server: McpServer, notes: KVNamespace): void {
     // One template covers every note, instead of registering each note one by one.
     new ResourceTemplate("note://{id}", {
       // resources/list: the newest notes, from the KV metadata, so one KV call lists them all.
-      list: async () => {
-        const page = await listNotes(notes, { limit: LISTED_NOTES });
+      // Only the caller's own notes, from the verified token.
+      list: async (ctx) => {
+        const page = await listNotes(notes, identityFrom(ctx), { limit: LISTED_NOTES });
         return {
           resources: page.notes.map((note) => ({
             uri: noteUri(note.id),
@@ -42,6 +44,8 @@ export function registerResources(server: McpServer, notes: KVNamespace): void {
             description: describe(note),
             mimeType: "text/markdown",
           })),
+          // The list depends on who is asking, so no shared cache may hand it to anyone else.
+          cacheScope: "private",
         };
       },
     }),
@@ -51,11 +55,11 @@ export function registerResources(server: McpServer, notes: KVNamespace): void {
       mimeType: "text/markdown",
     },
     // resources/read: one note's full text.
-    async (uri, { id }) => {
+    async (uri, { id }, ctx) => {
       // A template variable can be a list in RFC 6570, so accept only one plain ID, and check
       // its shape before touching KV so a made-up URI never turns into an odd KV key.
       const noteId = typeof id === "string" ? id : undefined;
-      const note = noteId && NOTE_ID_PATTERN.test(noteId) ? await getNote(notes, noteId) : null;
+      const note = noteId && NOTE_ID_PATTERN.test(noteId) ? await getNote(notes, identityFrom(ctx), noteId) : null;
       if (!note) {
         // The standard "not found" error: the SDK sends it as -32602 with the URI in error.data,
         // as the 2026-07-28 spec asks, so the client can tell the user the note is missing.
@@ -64,7 +68,11 @@ export function registerResources(server: McpServer, notes: KVNamespace): void {
           `No note at ${uri.href}. It may have been deleted. List the resources, or call list_notes, to see the notes that exist.`,
         );
       }
-      return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: asMarkdown(note) }] };
+      return {
+        contents: [{ uri: uri.href, mimeType: "text/markdown", text: asMarkdown(note) }],
+        // A private note: only the requesting client may cache it.
+        cacheScope: "private",
+      };
     },
   );
 }

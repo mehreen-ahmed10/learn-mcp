@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { identityFrom } from "./auth/identity";
+import { identityFrom, toRole } from "./auth/identity";
 import {
   NOTE_ID_PATTERN,
   NOTE_KINDS,
@@ -85,6 +85,22 @@ const deleteNoteOutput = z.object({
   deletedId: z.string().describe("The ID of the note that was deleted."),
 });
 
+// A company in this step has a handful of people; this cap keeps the reply small if not.
+const MAX_MEMBERS = 100;
+
+const companyMembersOutput = z.object({
+  members: z
+    .array(
+      z.object({
+        name: z.string().describe("The member's name."),
+        email: z.string().describe("The member's email address."),
+        role: z.enum(["admin", "member"]).describe("Their role in the company."),
+        joinedAt: z.string().describe("When they joined the company, as an ISO 8601 timestamp in UTC."),
+      }),
+    )
+    .describe(`The company's members, earliest first, at most ${MAX_MEMBERS}.`),
+});
+
 const whoAmIOutput = z.object({
   userId: z.string().describe("The signed-in user's ID."),
   orgId: z.string().describe("The ID of the company this connection is for."),
@@ -118,7 +134,14 @@ function summaryLine(note: NoteSummary): string {
 
 // onNotesChanged runs after a note is created or deleted, so index.ts can tell listening
 // clients that the list of note:// resources has changed. The tools don't need to know how.
-export function registerTools(server: McpServer, notes: KVNamespace, onNotesChanged: () => void = () => {}): void {
+// authDb is the sign-in database (D1), used only by list_company_members to read the
+// company's member list. Notes stay in KV.
+export function registerTools(
+  server: McpServer,
+  notes: KVNamespace,
+  authDb: D1Database,
+  onNotesChanged: () => void = () => {},
+): void {
   // Shows the identity the server worked out from the token, so you can check sign-in
   // end to end from Claude or ChatGPT. It takes no input: the caller can't claim to be
   // anyone else.
@@ -152,9 +175,9 @@ export function registerTools(server: McpServer, notes: KVNamespace, onNotesChan
       // Only reads, so a host may run it without asking the user first.
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ limit, cursor }) =>
+    async ({ limit, cursor }, ctx) =>
       safely("list_notes", async () => {
-        const page = await listNotes(notes, { limit, cursor });
+        const page = await listNotes(notes, identityFrom(ctx), { limit, cursor });
         // An empty page after a cursor doesn't mean there are no notes: the cursor may be stale.
         if (page.notes.length === 0 && cursor) {
           return {
@@ -195,9 +218,10 @@ export function registerTools(server: McpServer, notes: KVNamespace, onNotesChan
       outputSchema: noteSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ id }) =>
+    async ({ id }, ctx) =>
       safely("get_note", async () => {
-        const note = await getNote(notes, id);
+        // Looks only among the caller's own notes, so someone else's ID is just "not found".
+        const note = await getNote(notes, identityFrom(ctx), id);
         if (!note) {
           return toolError(
             `No note has the ID ${id}. It may have been deleted, or the ID may be mistyped. Call list_notes to see the notes that exist and their IDs.`,
@@ -228,9 +252,9 @@ export function registerTools(server: McpServer, notes: KVNamespace, onNotesChan
       // Not idempotent: calling it twice saves two notes.
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async (input) =>
+    async (input, ctx) =>
       safely("create_note", async () => {
-        const note = await createNote(notes, input);
+        const note = await createNote(notes, identityFrom(ctx), input);
         onNotesChanged();
         return {
           content: [{ type: "text" as const, text: `Saved note ${note.id}: ${note.title}.` }],
@@ -251,9 +275,9 @@ export function registerTools(server: McpServer, notes: KVNamespace, onNotesChan
       // Idempotent: deleting the same note again changes nothing more.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ id }) =>
+    async ({ id }, ctx) =>
       safely("delete_note", async () => {
-        const deleted = await deleteNote(notes, id);
+        const deleted = await deleteNote(notes, identityFrom(ctx), id);
         if (!deleted) {
           return toolError(
             `No note has the ID ${id}, so nothing was deleted. It may already be gone, or the ID may be mistyped. Call list_notes to check before trying again.`,
@@ -265,5 +289,51 @@ export function registerTools(server: McpServer, notes: KVNamespace, onNotesChan
           structuredContent: { deletedId: id },
         };
       }),
+  );
+
+  server.registerTool(
+    "list_company_members",
+    {
+      title: "List company members (admins only)",
+      description:
+        "List the people in the user's company, with each person's name, email, role (admin or member) and when they joined. Only company admins may use it; for a member it returns a permission error. Use this when an admin asks who is in their company or team.",
+      inputSchema: z.object({}),
+      outputSchema: companyMembersOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (_input, ctx) => {
+      const { orgId, role } = identityFrom(ctx);
+      // The role was looked up in the database for this very request (src/index.ts).
+      if (role !== "admin") {
+        return toolError(
+          "Forbidden (403): only company admins can list the company's members, and you are a member. Nothing was shown. If you need the member list, ask an admin of your company.",
+        );
+      }
+      return safely("list_company_members", async () => {
+        // Only this company's members: the company ID comes from the verified token.
+        const { results } = await authDb
+          .prepare(
+            `SELECT u.name AS name, u.email AS email, m.role AS role, m.createdAt AS joinedAt
+             FROM member m JOIN user u ON u.id = m.userId
+             WHERE m.organizationId = ?
+             ORDER BY m.createdAt
+             LIMIT ?`,
+          )
+          .bind(orgId, MAX_MEMBERS)
+          .all<{ name: string; email: string; role: string; joinedAt: string | number }>();
+        const members = results.map((row) => ({
+          name: row.name,
+          email: row.email,
+          role: toRole(row.role) ?? "member",
+          // D1 may hand back a date as a string or a number; always show ISO 8601.
+          joinedAt: new Date(row.joinedAt).toISOString(),
+        }));
+        const lines = members.map((m) => `- ${m.name} <${m.email}>: ${m.role}, joined ${m.joinedAt.slice(0, 10)}`);
+        return {
+          content: [{ type: "text" as const, text: `${members.length} member(s) in your company:\n${lines.join("\n")}` }],
+          structuredContent: { members },
+        };
+      });
+    },
   );
 }

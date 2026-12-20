@@ -1,7 +1,10 @@
 import { z } from "zod";
+import { type Owner, noteKey, notePrefix } from "./tenant-keys";
 
-// Every note lives in Workers KV under the key "note:<id>". KV is shared by every copy of
-// the Worker, so a note created through one copy can be read through any other.
+// Every note lives in Workers KV under the key org:<orgId>:user:<userId>:note:<id>, built
+// by the tenant helpers. Each function takes the owner (from the verified token), so it can
+// only touch that user's notes. KV is shared by every copy of the Worker, so a note created
+// through one copy can be read through any other.
 
 export const NOTE_KINDS = ["call", "meeting", "email", "follow_up", "general"] as const;
 
@@ -33,12 +36,9 @@ function newNoteId(now: number): string {
   return `note_${countdown}_${random}`;
 }
 
-function keyFor(id: string): string {
-  return `note:${id}`;
-}
-
 export async function createNote(
   kv: KVNamespace,
+  owner: Owner,
   input: { title: string; body: string; kind: Note["kind"]; account?: string | undefined },
 ): Promise<Note> {
   const now = Date.now();
@@ -57,12 +57,13 @@ export async function createNote(
     ...(note.account ? { account: note.account } : {}),
     createdAt: note.createdAt,
   };
-  await kv.put(keyFor(note.id), JSON.stringify(note), { metadata: summary });
+  await kv.put(noteKey(owner, note.id), JSON.stringify(note), { metadata: summary });
   return note;
 }
 
-export async function getNote(kv: KVNamespace, id: string): Promise<Note | null> {
-  const stored = await kv.get(keyFor(id), "json");
+export async function getNote(kv: KVNamespace, owner: Owner, id: string): Promise<Note | null> {
+  // Another user's note has a different key, so it simply isn't found here.
+  const stored = await kv.get(noteKey(owner, id), "json");
   // Parse what comes back rather than trusting it, so a damaged value can't break the tool.
   const parsed = noteSchema.safeParse(stored);
   return parsed.success ? parsed.data : null;
@@ -70,10 +71,12 @@ export async function getNote(kv: KVNamespace, id: string): Promise<Note | null>
 
 export async function listNotes(
   kv: KVNamespace,
+  owner: Owner,
   options: { limit: number; cursor?: string | undefined },
 ): Promise<{ notes: NoteSummary[]; nextCursor: string | null }> {
   const page = await kv.list<NoteSummary>({
-    prefix: "note:",
+    // Only this user's keys in this company.
+    prefix: notePrefix(owner),
     limit: options.limit,
     ...(options.cursor ? { cursor: options.cursor } : {}),
   });
@@ -84,9 +87,10 @@ export async function listNotes(
 }
 
 // Returns false when there was no such note, so the tool can say so.
-export async function deleteNote(kv: KVNamespace, id: string): Promise<boolean> {
-  const existing = await kv.get(keyFor(id));
+export async function deleteNote(kv: KVNamespace, owner: Owner, id: string): Promise<boolean> {
+  const key = noteKey(owner, id);
+  const existing = await kv.get(key);
   if (existing === null) return false;
-  await kv.delete(keyFor(id));
+  await kv.delete(key);
   return true;
 }
