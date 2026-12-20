@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { identityFrom } from "./auth/identity";
 import {
   NOTE_ID_PATTERN,
   NOTE_KINDS,
@@ -84,6 +85,12 @@ const deleteNoteOutput = z.object({
   deletedId: z.string().describe("The ID of the note that was deleted."),
 });
 
+const whoAmIOutput = z.object({
+  userId: z.string().describe("The signed-in user's ID."),
+  orgId: z.string().describe("The ID of the company this connection is for."),
+  role: z.enum(["admin", "member"]).describe("The user's current role in that company."),
+});
+
 // A tool error the model can read and act on. isError tells the model the call failed,
 // and the text says what went wrong and what to do next.
 function toolError(text: string) {
@@ -112,6 +119,28 @@ function summaryLine(note: NoteSummary): string {
 // onNotesChanged runs after a note is created or deleted, so index.ts can tell listening
 // clients that the list of note:// resources has changed. The tools don't need to know how.
 export function registerTools(server: McpServer, notes: KVNamespace, onNotesChanged: () => void = () => {}): void {
+  // Shows the identity the server worked out from the token, so you can check sign-in
+  // end to end from Claude or ChatGPT. It takes no input: the caller can't claim to be
+  // anyone else.
+  server.registerTool(
+    "who_am_i",
+    {
+      title: "Who am I",
+      description:
+        "Show who the server thinks is calling: the signed-in user's ID, the company they connected with, and their role there (admin or member). Use this when the user asks which account or company they are using.",
+      inputSchema: z.object({}),
+      outputSchema: whoAmIOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (_input, ctx) => {
+      const { userId, orgId, role } = identityFrom(ctx);
+      return {
+        content: [{ type: "text" as const, text: `You are user ${userId}, signed in to company ${orgId} as ${role}.` }],
+        structuredContent: { userId, orgId, role },
+      };
+    },
+  );
+
   server.registerTool(
     "list_notes",
     {

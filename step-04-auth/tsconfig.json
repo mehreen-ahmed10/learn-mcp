@@ -10,7 +10,7 @@
     // cloudflare.config.ts imports ./src/index.ts by its real file name; noEmit makes this safe.
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", ".cloudflare/types", "cloudflare.config.ts", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", ".cloudflare/types", "cloudflare.config.ts", "vite.config.ts", "vitest.config.ts", "auth.cli.ts"]
 }

@@ -1,17 +1,10 @@
 import { exports } from "cloudflare:workers";
+import { defaultUser } from "./auth-helpers";
 
-// Sends one JSON-RPC request to the Worker's /mcp endpoint, the same way a client would.
-export async function callMcp(id: number, method: string, params: unknown): Promise<unknown> {
-  const response = await exports.default.fetch("http://localhost/mcp", {
-    method: "POST",
-    headers: {
-      // A real client always sends Host; an in-runtime fetch doesn't, and the handler rejects requests without it.
-      Host: "localhost",
-      "Content-Type": "application/json",
-      Accept: "application/json, text/event-stream",
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
-  });
+// Sends one JSON-RPC request to the Worker's /mcp endpoint, the same way a signed-in client
+// would. Without a token, it signs in as this test file's default user.
+export async function callMcp(id: number, method: string, params: unknown, token?: string): Promise<unknown> {
+  const response = await postMcp({ jsonrpc: "2.0", id, method, params }, token ?? (await defaultUser()).token);
   if (response.status !== 200) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
 
   // Streamable HTTP may answer as plain JSON or as a server-sent event stream.
@@ -24,14 +17,29 @@ export async function callMcp(id: number, method: string, params: unknown): Prom
   return JSON.parse(body);
 }
 
+// The raw HTTP call, for tests that check the status code itself. No token: no header.
+export function postMcp(message: unknown, token?: string): Promise<Response> {
+  return exports.default.fetch("http://localhost:8787/mcp", {
+    method: "POST",
+    headers: {
+      // A real client always sends Host; an in-runtime fetch doesn't, and the handler rejects requests without it.
+      Host: "localhost:8787",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify(message),
+  });
+}
+
 export type ToolReply = {
   id: number;
   result: { isError?: boolean; content: { type: string; text: string }[]; structuredContent?: Record<string, unknown> };
 };
 
 // Calls one tool and returns its result.
-export async function callTool(name: string, args: Record<string, unknown>, id = 1): Promise<ToolReply["result"]> {
-  const reply = (await callMcp(id, "tools/call", { name, arguments: args })) as ToolReply;
+export async function callTool(name: string, args: Record<string, unknown>, id = 1, token?: string): Promise<ToolReply["result"]> {
+  const reply = (await callMcp(id, "tools/call", { name, arguments: args }, token)) as ToolReply;
   return reply.result;
 }
 

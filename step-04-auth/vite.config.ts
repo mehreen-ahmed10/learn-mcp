@@ -5,4 +5,6 @@ import { defineConfig } from "vite";
 // reads the Worker's settings and bindings from cloudflare.config.ts.
 export default defineConfig({
   plugins: [cloudflare()],
+  // Port 8787, as in earlier steps, so BETTER_AUTH_URL in .dev.vars matches.
+  server: { port: 8787, strictPort: true },
 });
