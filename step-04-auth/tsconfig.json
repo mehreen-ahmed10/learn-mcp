@@ -7,8 +7,10 @@
     "strict": true,
     "noEmit": true,
     "isolatedModules": true,
+    // cloudflare.config.ts imports ./src/index.ts by its real file name; noEmit makes this safe.
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "types": ["./worker-configuration.d.ts", "node"]
+    "types": ["node"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "worker-configuration.d.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", ".cloudflare/types", "cloudflare.config.ts", "vite.config.ts", "vitest.config.ts"]
 }
