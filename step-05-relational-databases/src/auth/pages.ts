@@ -84,9 +84,9 @@ ${body}
 
 export function signInPage(): Response {
   return page(
-    "Sign in to Stockroom notes",
-    `<h1>Sign in to Stockroom notes</h1>
-<p class="muted">An AI app wants to connect to your notes. Sign in first.</p>
+    "Sign in to Stockroom sales",
+    `<h1>Sign in to Stockroom sales</h1>
+<p class="muted">An AI app wants to connect to your company's sales data. Sign in first.</p>
 <form id="sign-in">
   <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
   <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="8">
@@ -130,12 +130,12 @@ document.getElementById("sign-up").addEventListener("submit", async (event) => {
 
 export function consentPage(): Response {
   return page(
-    "Allow access to your notes?",
-    `<h1>Allow access to your notes?</h1>
-<p>This app wants to use your Stockroom notes:</p>
+    "Allow access to your sales data?",
+    `<h1>Allow access to your sales data?</h1>
+<p>This app wants to read your Stockroom sales data:</p>
 <p><code id="client"></code></p>
 <p class="muted">It is asking for: <span id="scopes"></span></p>
-<p class="muted">It will act as you, in your company, and see only your own notes.</p>
+<p class="muted">It will act as you, in your company, and see only your own company's sales.</p>
 <button id="allow">Allow</button> <button id="deny">Deny</button>`,
     `
 const params = new URLSearchParams(location.search);

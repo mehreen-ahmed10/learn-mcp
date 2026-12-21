@@ -1,40 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 import { signUpAndConnect } from "./auth-helpers";
-import { callTool, noteIdFrom } from "./mcp-client";
+import { callTool } from "./mcp-client";
 
-describe("each user sees only their own notes", () => {
-  it("stores notes under org:<orgId>:user:<userId>:note:<noteId>", async () => {
-    const ayesha = await signUpAndConnect("Ayesha");
-    const created = await callTool("create_note", { title: "Ayesha's note", body: "Private." }, 1, ayesha.token);
-    const id = noteIdFrom(created.content[0]!.text);
-    const keys = await env.NOTES.list({ prefix: `org:${ayesha.orgId}:user:${ayesha.userId}:note:` });
-    expect(keys.keys.map((key) => key.name)).toContain(`org:${ayesha.orgId}:user:${ayesha.userId}:note:${id}`);
-  });
-
-  it("doesn't let one user read, list or delete another user's note", async () => {
-    const ayesha = await signUpAndConnect("Ayesha");
-    const bilal = await signUpAndConnect("Bilal");
-    const created = await callTool("create_note", { title: "Ayesha's secret", body: "Only for Ayesha." }, 1, ayesha.token);
-    const id = noteIdFrom(created.content[0]!.text);
-
-    // Bilal knows the exact ID, and still gets "not found".
-    const read = await callTool("get_note", { id }, 2, bilal.token);
-    expect(read.isError).toBe(true);
-    expect(read.content[0]!.text).not.toContain("Only for Ayesha");
-
-    const list = await callTool("list_notes", {}, 3, bilal.token);
-    expect(JSON.stringify(list)).not.toContain(id);
-
-    const deleted = await callTool("delete_note", { id }, 4, bilal.token);
-    expect(deleted.isError).toBe(true);
-
-    // Ayesha still has it.
-    const stillThere = await callTool("get_note", { id }, 5, ayesha.token);
-    expect(stillThere.isError).toBeFalsy();
-    expect(stillThere.structuredContent).toMatchObject({ id, title: "Ayesha's secret" });
-  });
-});
+// Sales isolation between companies is tested in sales-tools.test.ts.
 
 describe("list_company_members is for admins only", () => {
   it("shows an admin their own company's members, and no one else's", async () => {

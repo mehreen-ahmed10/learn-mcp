@@ -1,22 +1,25 @@
+import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { callTool, noteIdFrom } from "./mcp-client";
+import { signUpAndConnect } from "./auth-helpers";
+import { callTool } from "./mcp-client";
+import { seedCompany } from "./sales-helpers";
 
-describe("the server keeps no state between requests", () => {
-  it("saves 20 concurrent create_note calls, each as its own note in KV", async () => {
-    const titles = Array.from({ length: 20 }, (_, i) => `Call ${i + 1}`);
+describe.skipIf(!env.DATABASE_URL)("the server keeps no state between requests", () => {
+  it("answers 20 overlapping calls from two companies, each from its own company's data", async () => {
+    const ayesha = await signUpAndConnect("Ayesha");
+    const bilal = await signUpAndConnect("Bilal");
+    await seedCompany(ayesha.orgId); // Bilal's company stays empty
 
-    // Fire all 20 at once, so they overlap inside the same Worker.
-    const created = await Promise.all(
-      titles.map((title, i) => callTool("create_note", { title, body: `Notes from call ${i + 1}.` }, i + 1)),
+    // Fire all 20 at once, alternating companies, so they overlap inside the same Worker.
+    // Each opens and closes its own database connection; none may see the other's answer.
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        callTool("answer_business_question", { question: "average_order_value" }, i + 1, i % 2 === 0 ? ayesha.token : bilal.token),
+      ),
     );
-    const ids = created.map((result) => noteIdFrom(result.content[0]?.text ?? ""));
-    expect(new Set(ids).size).toBe(20);
-
-    // Each note reads back from KV with its own title: nothing came from the Worker's memory.
-    for (const [i, id] of ids.entries()) {
-      const note = await callTool("get_note", { id });
-      expect(note.isError).toBeFalsy();
-      expect(note.content[0]?.text).toContain(`Call ${i + 1} (general`);
-    }
+    results.forEach((result, i) => {
+      const orders = (result.structuredContent as { rows: { orders: number }[] }).rows[0]?.orders;
+      expect(orders).toBe(i % 2 === 0 ? 152 : 0);
+    });
   });
 });

@@ -1,8 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { withDb, type Db } from "../src/db";
-// The same SQL file scripts/seed-my-company.ts runs (?raw imports a file as text).
-import copyDemoCompanySql from "../db/seed/copy-demo-company.sql?raw";
+import { seedCompany } from "./sales-helpers";
 
 // Migrations 0002 to 0004 against this run's own Neon branch. The numbers come from the
 // spreadsheet in 0001: 358 rows, four of which hold two products, so 362 order lines.
@@ -127,13 +126,7 @@ describe.skipIf(!env.DATABASE_URL)("the constraints refuse bad rows", () => {
 });
 
 describe.skipIf(!env.DATABASE_URL)("copying the demo data into a company (the seed)", () => {
-  const seed = (orgId: string) =>
-    withDb(async (db) => {
-      await db.query("BEGIN");
-      await db.query("SELECT set_config('seed.target_org', $1, true)", [orgId]);
-      await db.query(copyDemoCompanySql);
-      await db.query("COMMIT");
-    });
+  const seed = seedCompany;
   const counts = (orgId: string) =>
     one<{ customers: number; order_items: number; revenue: string }>(
       `SELECT (SELECT count(*)::int FROM customers WHERE org_id = $1) AS customers,

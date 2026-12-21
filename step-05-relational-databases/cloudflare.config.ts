@@ -18,12 +18,8 @@ export default defineConfig(({ mode }) => ({
 			enabled: true,
 		},
 		env: {
-			// Workers KV namespace for the notes: the id of learn-mcp-step-05-notes in your Cloudflare account.
-			NOTES: bindings.kv({
-				id: "c746e3d8c8484844be0bf3e640f02a28",
-			}),
 			// D1 database for sign-in data only (users, sessions, companies, registered apps).
-			// The id of learn-mcp-step-05-auth in your Cloudflare account. Notes stay in KV.
+			// The id of learn-mcp-step-05-auth in your Cloudflare account. Business data is in Neon (DATABASE_URL).
 			AUTH_DB: bindings.d1({
 				id: "4c985423-796e-4b4f-92c2-3bd970e7a1d8",
 			}),

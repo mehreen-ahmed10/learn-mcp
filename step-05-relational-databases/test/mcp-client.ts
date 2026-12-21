@@ -43,9 +43,3 @@ export async function callTool(name: string, args: Record<string, unknown>, id =
   return reply.result;
 }
 
-// Pulls the note ID out of create_note's "Saved note <id>: ..." reply.
-export function noteIdFrom(text: string): string {
-  const match = /note_\d{13}_[0-9a-f]{8}/.exec(text);
-  if (!match) throw new Error(`No note ID in: ${text}`);
-  return match[0];
-}
