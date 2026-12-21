@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["node", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", ".cloudflare/types", "cloudflare.config.ts", "vite.config.ts", "vitest.config.ts", "auth.cli.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", ".cloudflare/types", "cloudflare.config.ts", "vite.config.ts", "vitest.config.ts", "auth.cli.ts", "scripts/**/*.ts"]
 }

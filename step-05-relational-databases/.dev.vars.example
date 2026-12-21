@@ -1,3 +1,6 @@
 # Copy this file to .dev.vars for `npm run dev` (BETTER_AUTH_URL is set in cloudflare.config.ts). .dev.vars is git-ignored: never commit it.
 # Generate the secret with: node -e "console.log(crypto.randomBytes(32).toString('base64'))"
 BETTER_AUTH_SECRET=replace-with-a-random-32-byte-secret
+# Your Neon dev branch's connection string (Neon console > your project > Connect, with the dev branch picked).
+# Used by npm run dev and npm run db:migrate. It contains a password: never commit it.
+DATABASE_URL=postgresql://neondb_owner:password@ep-example-123456.eu-central-1.aws.neon.tech/neondb?sslmode=verify-full

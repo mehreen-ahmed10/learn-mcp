@@ -32,6 +32,11 @@ export default defineConfig(({ mode }) => ({
 			// Signs cookies and OAuth state. Set it with `cf workers secrets update`, run by
 			// you in your own terminal, and in .dev.vars for local work. Never commit it.
 			BETTER_AUTH_SECRET: bindings.secret(),
+			// The business database: the connection string of a Neon branch (step-05 when deployed,
+			// your dev branch in .dev.vars, a throwaway branch in tests). It holds a password, so it is
+			// a secret: set it with `cf workers secrets update DATABASE_URL` in your own terminal.
+			// Step 6 replaces it with Hyperdrive, so only src/db.ts reads it.
+			DATABASE_URL: bindings.secret(),
 		},
 	},
 }));
