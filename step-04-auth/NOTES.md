@@ -2,7 +2,7 @@ Live server: https://learn-mcp-step-04.mehreen-builds.workers.dev/mcp
 
 # Step 04 notes: Adding Authorization with Better Auth and D1
 
-Route: On my own (Semester edition / On my own / FDE Hackathon, keep one)
+Route: On my own
 Hours: in class 6 · at home 2 · total 8
 Defence video: there are the screenshot of the results of chatgpt and claude.
 
