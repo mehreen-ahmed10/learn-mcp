@@ -11,11 +11,26 @@
 // What we still check here, before any request leaves:
 //   - HTTPS only, on the default port, with no user name or password in the URL
 //   - no IP-address hosts and no local names (localhost, *.local, *.internal)
-//   - GET or HEAD only, no redirects followed, a short timeout and a size limit
+//   - GET or HEAD only, a short timeout and a size limit
+//   - no redirects: a 301, 302, 303, 307 or 308 is refused, never followed or passed on,
+//     because the document must come from the exact URL that is the client_id
+// And one thing we must let through: 304 Not Modified. Better Auth caches a document and
+// later asks "has it changed?" with If-None-Match (the ETag it saw) or If-Modified-Since.
+// We forward those two headers, and a 304 means "use your cached copy".
 import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
 
 const TIMEOUT_MS = 5_000;
 const MAX_BYTES = 64 * 1024; // a metadata document is a few hundred bytes
+
+// The only request headers we pass on. Anything else Better Auth (or anyone) sets is dropped.
+const FORWARDED_HEADERS = ["Accept", "If-None-Match", "If-Modified-Since"] as const;
+
+// Every redirect status. 304 is not one of them: it is a cache answer, not a redirect.
+const REDIRECT_STATUSES = new Set([300, 301, 302, 303, 305, 306, 307, 308]);
+
+// Statuses that may not carry a body. A Response with one of these and a body (even an
+// empty one) throws in the Workers runtime, so they must be rebuilt with a null body.
+const NO_BODY_STATUSES = new Set([204, 205, 304]);
 
 function isAllowedUrl(url: URL): boolean {
   if (url.protocol !== "https:" || url.port !== "") return false;
@@ -64,15 +79,32 @@ export const safeFetchClientMetadata: ClientMetadataResourceFetch = async (input
     throw new Error(`Refusing ${request.method}: client metadata is only ever read`);
   }
 
+  const headers = new Headers({ Accept: "application/json" });
+  for (const name of FORWARDED_HEADERS) {
+    const value = request.headers.get(name);
+    if (value !== null) headers.set(name, value);
+  }
+
+  // Stop at our own timeout, or earlier if Better Auth gives up first.
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const response = await fetch(url, {
     method: request.method,
-    headers: { Accept: request.headers.get("Accept") ?? "application/json" },
-    // Return a redirect to Better Auth as it is; never follow it to another host.
+    headers,
+    // Hand the redirect back to us instead of following it, so we can refuse it below.
     redirect: "manual",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
   });
 
-  const body = request.method === "HEAD" ? null : await readCapped(response, url);
+  if (REDIRECT_STATUSES.has(response.status)) {
+    await response.body?.cancel();
+    throw new Error(
+      `Refusing a ${response.status} redirect from ${url.origin}: a client metadata document must be served at its client_id URL itself`,
+    );
+  }
+
+  const noBody = request.method === "HEAD" || NO_BODY_STATUSES.has(response.status);
+  if (noBody) await response.body?.cancel();
+  const body = noBody ? null : await readCapped(response, url);
   return new Response(body, {
     status: response.status,
     statusText: response.statusText,

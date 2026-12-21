@@ -26,7 +26,23 @@ export interface AuthSettings {
 // don't need finer-grained scopes yet (book lesson 18.7 shows when to add them).
 const SCOPES = ["openid", "profile", "email", "offline_access"];
 
+// The placeholder in .dev.vars.example. Copying that file without changing it must fail.
+const PLACEHOLDER_SECRET = "replace-with-a-random-32-byte-secret";
+
+// Refuse to start with a missing, short or placeholder secret. Anyone who knows the secret
+// can forge sign-in cookies, so a guessable one is worse than an error. A 32-byte random
+// secret in base64 is 44 characters.
+function assertStrongSecret(secret: string | undefined): void {
+  if (!secret || secret === PLACEHOLDER_SECRET || secret.length < 32) {
+    throw new Error(
+      "BETTER_AUTH_SECRET is missing, too short or still the placeholder. Generate one (see .dev.vars.example) and set it in .dev.vars, or with cf workers secrets update for the live Worker.",
+    );
+  }
+}
+
 export function createAuth(settings: AuthSettings) {
+  assertStrongSecret(settings.secret);
+
   // The MCP endpoint is the protected resource. Every token is issued for exactly this
   // URL (its audience), so a token made for another server is useless here.
   const mcpResource = new URL("/mcp", settings.baseURL).toString();
