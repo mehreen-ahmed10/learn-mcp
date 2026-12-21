@@ -3,11 +3,13 @@ Live server: https://learn-mcp-step-05.mehreen-builds.workers.dev/mcp   (live af
 # Step 05 notes: Relational Databases and Normal Forms with Neon
 
 Route: On my own
-Hours: in class ___ · at home ___ · total ___
+Hours: in class 1 · at home 3 · total 4
 
 ## What I built and how to run it
 
-<in your own words: what this step added to the server, and the commands to run it>
+In this step, I connected the MCP server to a Neon PostgreSQL database and converted the flat sales spreadsheet into five normalized tables: customers, products, categories, orders and order_items. I added database constraints, foreign keys and organization-level data isolation. I also added migrations, a seed command and automated tests to verify the database structure and preserve the original sales revenue.
+
+To run the project, I use `npm run db:migrate` to apply migrations, `npm run db:seed -- <my-org-id>` to insert demo data, `npm test` to run tests, and `npm run dev` to start the local MCP server.
 
 Commands so far:
 
@@ -18,7 +20,12 @@ Commands so far:
 
 ## My decisions
 
-<the choices you made, including anything Claude proposed that you changed, refused or fixed, and why>
+- Separated customer, product, category, order and order-item information into different tables to reduce duplication.
+- Used primary keys and foreign keys to maintain relationships between tables.
+- Kept unit_price in order_items to preserve historical selling prices.
+- Used org_id in primary and foreign keys to ensure company-level data isolation.
+- Added NOT NULL, CHECK and UNIQUE constraints to prevent invalid and duplicate data.
+- Selected the customer's most recent city and most frequently used email when cleaning duplicate customer records.
 
 ## Normalizing the flat spreadsheet
 
@@ -120,9 +127,10 @@ erDiagram
 ## Practice
 
 Practice:
+1C, 2A, 3D, 4B, 5A, 6C, 7B, 8D, 9A, 10C, 11D, 12C, 13B, 14B, 15A
 
 ## Reflection
 
-- What I learned:
-- What was hard, and how I got past it:
-- What I will learn next on my own:
+- What I learned: I learned about database normalization (1NF, 2NF and 3NF), primary and foreign keys, database relationships, constraints and migrations. I also understood how to organize data into separate tables and maintain data consistency.
+- What was hard, and how I got past it: Understanding the differences between normal forms and identifying data dependencies was challenging. I overcame this by studying examples, examining table relationships and practicing SQL queries.
+- What I will learn next on my own: I will practice SQL JOINs, subqueries and database design, and explore how to build secure database tools that retrieve information using AI.
