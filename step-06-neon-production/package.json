@@ -8,9 +8,11 @@
     "deploy": "cf deploy",
     "typecheck": "cf workers types && tsc",
     "test": "vitest run",
-    "db:migrate": "node --env-file=.dev.vars scripts/migrate.ts",
+    "db:migrate": "node --env-file=.env.step-06-dev scripts/migrate.ts",
     "db:migrate:step-06": "node --env-file=.env.step-06 scripts/migrate.ts",
-    "db:seed": "node --env-file=.dev.vars scripts/seed-my-company.ts",
+    "db:connector-password": "node --env-file=.env.step-06-dev scripts/set-connector-password.ts dev",
+    "db:connector-password:step-06": "node --env-file=.env.step-06 scripts/set-connector-password.ts production",
+    "db:seed": "node --env-file=.env.step-06-dev scripts/seed-my-company.ts",
     "db:seed:step-06": "node --env-file=.env.step-06 scripts/seed-my-company.ts"
   },
   "dependencies": {

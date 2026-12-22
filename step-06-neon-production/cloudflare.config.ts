@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => ({
 		},
 		env: {
 			// D1 database for sign-in data only (users, sessions, companies, registered apps).
-			// The id of learn-mcp-step-06-auth in your Cloudflare account. Business data is in Neon (DATABASE_URL).
+			// The id of learn-mcp-step-06-auth in your Cloudflare account. Business data is in Neon (HYPERDRIVE).
 			AUTH_DB: bindings.d1({
 				id: "6016c29e-d498-4394-9a32-e6d1abddc17e",
 			}),
@@ -28,11 +28,14 @@ export default defineConfig(({ mode }) => ({
 			// Signs cookies and OAuth state. Set it with `cf workers secrets update`, run by
 			// you in your own terminal, and in .dev.vars for local work. Never commit it.
 			BETTER_AUTH_SECRET: bindings.secret(),
-			// The business database: the connection string of a Neon branch (step-06 when deployed,
-			// your dev branch in .dev.vars, a throwaway branch in tests). It holds a password, so it is
-			// a secret: set it with `cf workers secrets update DATABASE_URL` in your own terminal.
-			// Hyperdrive replaces it later in this step, so only src/db.ts reads it.
-			DATABASE_URL: bindings.secret(),
+			// The business database, reached through Hyperdrive: a pool of open connections to the
+			// step-06 Neon branch, as the stockroom_connector role. The password is stored in the
+			// Hyperdrive config at Cloudflare, so this Worker holds no connection string. Its query
+			// caching is off. Locally, cf dev connects straight to the dev branch instead, using the
+			// CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE variable in .env.
+			HYPERDRIVE: bindings.hyperdrive({
+				id: "974ef45b674e4455917c090a9c662604",
+			}),
 		},
 	},
 }));

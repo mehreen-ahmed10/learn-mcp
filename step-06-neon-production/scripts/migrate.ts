@@ -1,7 +1,7 @@
 // Applies the numbered SQL files in db/migrations/ to a Postgres database, once each, in order,
 // and records which ones ran in a table called schema_migrations (book lesson 19.6).
 //
-//   npm run db:migrate            your dev branch    (DATABASE_URL from .dev.vars)
+//   npm run db:migrate            your dev branch    (DATABASE_URL from .env.step-06-dev)
 //   npm run db:migrate:step-06    the step-06 branch (DATABASE_URL from .env.step-06)
 //
 // It runs in Node.js on your computer, not in the Worker. Node 26 runs TypeScript directly.
@@ -35,6 +35,10 @@ export async function applyMigrations(
   connectionString: string,
   log: (line: string) => void = console.log,
 ): Promise<string[]> {
+  if (new URL(connectionString).hostname.includes("-pooler")) {
+    // The lock below belongs to one connection, and a pooler may switch connections between statements.
+    throw new Error("Use the direct connection string for migrations: remove -pooler from the host name.");
+  }
   const client = new pg.Client({ connectionString });
   client.on("error", (error) => log(`Connection error: ${error.message}`));
   await client.connect();

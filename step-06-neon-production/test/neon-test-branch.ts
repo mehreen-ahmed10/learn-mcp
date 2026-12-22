@@ -88,8 +88,9 @@ export async function createTestBranch(settings: Settings): Promise<TestBranch> 
   });
   await waitForOperations(settings, created.operations.map((operation) => operation.id));
 
-  const query = new URLSearchParams({ branch_id: created.branch.id, database_name: settings.database, role_name: settings.role });
+  const query = new URLSearchParams({ branch_id: created.branch.id, database_name: settings.database, role_name: settings.role, pooled: "false" });
   const { uri } = await neon<{ uri: string }>(settings, `/connection_uri?${query}`);
+  // pooled=false: a direct connection, because Neon's own pooler breaks the migration runner's lock.
   // verify-full: check the server's certificate and name, which is what pg already does for
   // "require" today, said explicitly so the next pg version can't weaken it.
   return { id: created.branch.id, name, connectionString: uri.replace("sslmode=require", "sslmode=verify-full") };

@@ -10,7 +10,7 @@ import { QUESTION_NAMES } from "../src/sales-queries";
 
 type Rows = Record<string, string | number | null>[];
 
-describe.skipIf(!env.DATABASE_URL)("the sales tools", () => {
+describe.skipIf(!env.TEST_OWNER_URL)("the sales tools", () => {
   let ayesha: Connection;
   beforeAll(async () => {
     ayesha = await signUpAndConnect("Ayesha");
@@ -91,7 +91,7 @@ describe.skipIf(!env.DATABASE_URL)("the sales tools", () => {
   });
 });
 
-describe.skipIf(!env.DATABASE_URL)("tenant isolation: each company sees only its own sales", () => {
+describe.skipIf(!env.TEST_OWNER_URL)("tenant isolation: each company sees only its own sales", () => {
   it("shows another company no rows, no counts and no comparison", async () => {
     const ayesha = await signUpAndConnect("Ayesha");
     const bilal = await signUpAndConnect("Bilal"); // his own, empty company

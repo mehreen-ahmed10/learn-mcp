@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { withDb } from "../src/db";
+import { asOwner } from "./owner-db";
 import { planMigrations } from "../scripts/migration-plan";
 
 // These run against this run's own Neon branch (see vitest.config.ts), never a mock.
@@ -8,14 +9,14 @@ import { planMigrations } from "../scripts/migration-plan";
 describe("the test database", () => {
   it("is set up", () => {
     expect(
-      env.DATABASE_URL,
+      env.TEST_OWNER_URL,
       "No test database. Copy .env.example to .env.test and fill in NEON_API_KEY and NEON_PROJECT_ID.",
     ).toMatch(/^postgres/);
   });
 });
 
 // Skipped (not failed again) when there is no test database: the test above already says why.
-describe.skipIf(!env.DATABASE_URL)("the Neon connection", () => {
+describe.skipIf(!env.TEST_OWNER_URL)("the Neon connection", () => {
   it("opens a connection, runs a query and closes it", async () => {
     const result = await withDb((db) => db.query<{ answer: number }>("SELECT 1 + 1 AS answer"));
     expect(result.rows[0]?.answer).toBe(2);
@@ -29,7 +30,7 @@ describe.skipIf(!env.DATABASE_URL)("the Neon connection", () => {
   });
 
   it("recorded the migrations in schema_migrations, keyed by file name", async () => {
-    const { rows } = await withDb((db) =>
+    const { rows } = await asOwner((db) =>
       db.query<{ column_name: string }>(
         `SELECT a.attname AS column_name
            FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)

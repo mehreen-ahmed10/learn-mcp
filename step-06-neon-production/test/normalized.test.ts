@@ -1,15 +1,15 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { withDb, type Db } from "../src/db";
+import { asOwner, type OwnerDb } from "./owner-db";
 import { seedCompany } from "./sales-helpers";
 
 // Migrations 0002 to 0004 against this run's own Neon branch. The numbers come from the
 // spreadsheet in 0001: 358 rows, four of which hold two products, so 362 order lines.
 
-const one = <T>(sql: string, params: unknown[] = []) => withDb(async (db) => (await db.query(sql, params)).rows[0] as T);
+const one = <T>(sql: string, params: unknown[] = []) => asOwner(async (db) => (await db.query(sql, params)).rows[0] as T);
 
 /** Runs SQL that must fail, inside a transaction that is always rolled back, and returns the Postgres error code. */
-async function errorCodeOf(db: Db, sql: string, params: unknown[] = []): Promise<string | undefined> {
+async function errorCodeOf(db: OwnerDb, sql: string, params: unknown[] = []): Promise<string | undefined> {
   await db.query("BEGIN");
   try {
     await db.query(sql, params);
@@ -27,7 +27,7 @@ const FOREIGN_KEY = "23503";
 const UNIQUE = "23505";
 const CHECK = "23514";
 
-describe.skipIf(!env.DATABASE_URL)("normalizing the spreadsheet", () => {
+describe.skipIf(!env.TEST_OWNER_URL)("normalizing the spreadsheet", () => {
   it("1NF: one product per cell, 362 order lines, each with a key", async () => {
     const row = await one<{ lines: number; crammed: number }>(
       "SELECT count(*)::int AS lines, count(*) FILTER (WHERE product_name LIKE '%,%')::int AS crammed FROM staging.sales_1nf",
@@ -72,30 +72,30 @@ describe.skipIf(!env.DATABASE_URL)("normalizing the spreadsheet", () => {
   });
 });
 
-describe.skipIf(!env.DATABASE_URL)("the constraints refuse bad rows", () => {
+describe.skipIf(!env.TEST_OWNER_URL)("the constraints refuse bad rows", () => {
   it("NOT NULL: a customer needs a city", async () => {
-    const code = await withDb((db) =>
+    const code = await asOwner((db) =>
       errorCodeOf(db, "INSERT INTO customers (org_id, name, email, city) VALUES ('demo-company', 'No City Shop', 'a@b.example', NULL)"),
     );
     expect(code).toBe(NOT_NULL);
   });
 
   it("CHECK: a quantity must be above zero", async () => {
-    const code = await withDb((db) =>
+    const code = await asOwner((db) =>
       errorCodeOf(db, "INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price) VALUES ('demo-company', 'SO-10001', 16, 0, 100)"),
     );
     expect(code).toBe(CHECK);
   });
 
   it("UNIQUE: two customers in one company can't share an email", async () => {
-    const code = await withDb((db) =>
+    const code = await asOwner((db) =>
       errorCodeOf(db, "INSERT INTO customers (org_id, name, email, city) VALUES ('demo-company', 'Copy Cat', 'orders@karachifoods.example', 'Karachi')"),
     );
     expect(code).toBe(UNIQUE);
   });
 
   it("FOREIGN KEY: an order needs a customer that exists", async () => {
-    const code = await withDb((db) =>
+    const code = await asOwner((db) =>
       errorCodeOf(db, "INSERT INTO orders (org_id, order_id, customer_id, order_date) VALUES ('demo-company', 'SO-99999', 999999, '2026-12-01')"),
     );
     expect(code).toBe(FOREIGN_KEY);
@@ -104,7 +104,7 @@ describe.skipIf(!env.DATABASE_URL)("the constraints refuse bad rows", () => {
   it("company in every key: a row can't point at another company's row", async () => {
     // Another company has an order but no products. Its order line points at product 1,
     // which exists, but only in demo-company. The foreign key includes org_id, so it is refused.
-    const code = await withDb(async (db) => {
+    const code = await asOwner(async (db) => {
       await db.query("BEGIN");
       try {
         const customer = await db.query<{ customer_id: number }>(
@@ -125,7 +125,7 @@ describe.skipIf(!env.DATABASE_URL)("the constraints refuse bad rows", () => {
   });
 });
 
-describe.skipIf(!env.DATABASE_URL)("copying the demo data into a company (the seed)", () => {
+describe.skipIf(!env.TEST_OWNER_URL)("copying the demo data into a company (the seed)", () => {
   const seed = seedCompany;
   const counts = (orgId: string) =>
     one<{ customers: number; order_items: number; revenue: string }>(

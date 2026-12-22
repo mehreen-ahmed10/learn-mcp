@@ -1,7 +1,7 @@
 // Copies the demo company's sample sales into your own company, so your signed-in account
 // sees data. Your company's ID is the org_id the who_am_i tool shows.
 //
-//   npm run db:seed -- <your-org-id>            your dev branch    (DATABASE_URL from .dev.vars)
+//   npm run db:seed -- <your-org-id>            your dev branch    (DATABASE_URL from .env.step-06-dev)
 //   npm run db:seed:step-06 -- <your-org-id>    the step-06 branch (DATABASE_URL from .env.step-06)
 //
 // The SQL is in db/seed/copy-demo-company.sql. Safe to run twice: it skips rows that exist.

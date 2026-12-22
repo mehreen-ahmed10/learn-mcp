@@ -4,7 +4,7 @@ import { signUpAndConnect } from "./auth-helpers";
 import { callTool } from "./mcp-client";
 import { seedCompany } from "./sales-helpers";
 
-describe.skipIf(!env.DATABASE_URL)("the server keeps no state between requests", () => {
+describe.skipIf(!env.TEST_OWNER_URL)("the server keeps no state between requests", () => {
   it("answers 20 overlapping calls from two companies, each from its own company's data", async () => {
     const ayesha = await signUpAndConnect("Ayesha");
     const bilal = await signUpAndConnect("Bilal");

@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { withDb } from "../src/db";
+import { asOwner } from "./owner-db";
 
 // Migration 0001 loads the flat spreadsheet. These checks pin down what it contains, so the
 // normalization in 0002 onwards can be checked against the same numbers.
-describe.skipIf(!env.DATABASE_URL)("staging.flat_sales (migration 0001)", () => {
-  const one = <T>(sql: string) => withDb(async (db) => (await db.query(sql)).rows[0] as T);
+describe.skipIf(!env.TEST_OWNER_URL)("staging.flat_sales (migration 0001)", () => {
+  const one = <T>(sql: string) => asOwner(async (db) => (await db.query(sql)).rows[0] as T);
 
   it("holds a year of sales: 358 order lines in 152 orders, all in 2026", async () => {
     const totals = await one<{ lines: number; orders: number; first: string; last: string }>(
