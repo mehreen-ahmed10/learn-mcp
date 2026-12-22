@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { identityFrom, toRole } from "./auth/identity";
+import { failureKind } from "./db";
 import { registerCreateOrder } from "./create-order";
 import { registerOrderTools } from "./order-tools";
 import { registerSalesTools } from "./sales-tools";
@@ -48,7 +49,7 @@ export async function safely<T>(tool: string, work: () => Promise<T>): Promise<T
   try {
     return await work();
   } catch (error) {
-    console.error(`${tool} failed`, error);
+    console.error(JSON.stringify({ event: "tool_failed", tool, failure: failureKind(error) }));
     return toolError(
       `${tool} couldn't reach the sign-in database just now, so nothing was changed. Try again in a moment; if it keeps failing, tell the user the sign-in service is having trouble.`,
     );

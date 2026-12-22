@@ -1,8 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { identityFrom } from "./auth/identity";
-import { withDb } from "./db";
 import { BUSINESS_QUESTIONS } from "./sales-queries";
+import { forTenant } from "./tenant";
 import { isoDate, safelyQuery, toolError, wrongWayRound } from "./tool-helpers";
 
 // Tools a company's staff use every day: page through orders, and total up sales.
@@ -164,7 +163,6 @@ export function registerOrderTools(server: McpServer): void {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ limit, cursor, ...filters }, ctx) => {
-      const { orgId } = identityFrom(ctx);
       if (filters.from && filters.to && filters.from > filters.to) return wrongWayRound(filters.from, filters.to);
 
       const after = cursor === undefined ? null : decodeCursor(cursor);
@@ -175,10 +173,10 @@ export function registerOrderTools(server: McpServer): void {
         return toolError("That cursor belongs to a list with different filters. Send the same from, to, customer and product as the page before, or leave cursor out to start a new list.");
       }
 
-      return safelyQuery("list_orders", async () => {
+      return safelyQuery("list_orders", ctx, async () => {
         // One more than the page: if it comes back, there is a next page.
-        const values = [orgId, ...filterList(filters), after?.date ?? null, after?.orderId ?? null, limit + 1];
-        const { rows } = await withDb((db) => db.query<OrderRow>(LIST_ORDERS_SQL, values));
+        const values = [...filterList(filters), after?.date ?? null, after?.orderId ?? null, limit + 1];
+        const { rows } = await forTenant(ctx, (db, orgId) => db.query<OrderRow>(LIST_ORDERS_SQL, [orgId, ...values]));
         const orders = rows.slice(0, limit);
         const last = orders.at(-1);
         const nextCursor = rows.length > limit && last ? encodeCursor(last, filters) : null;
@@ -205,15 +203,13 @@ export function registerOrderTools(server: McpServer): void {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ group_by, from, to, limit }, ctx) => {
-      const { orgId } = identityFrom(ctx);
       if (from && to && from > to) return wrongWayRound(from, to);
 
-      return safelyQuery("get_sales_summary", async () => {
+      return safelyQuery("get_sales_summary", ctx, async () => {
         const { question, label } = GROUPINGS[group_by];
-        const period = [orgId, from ?? null, to ?? null];
-        const { all, grouped } = await withDb(async (db) => ({
-          all: (await db.query<{ orders: number; revenue: number; average_order_value: number }>(BUSINESS_QUESTIONS.average_order_value.sql, [...period, 1])).rows[0],
-          grouped: (await db.query<Record<string, string | number>>(BUSINESS_QUESTIONS[question].sql, [...period, limit + 1])).rows,
+        const { all, grouped } = await forTenant(ctx, async (db, orgId) => ({
+          all: (await db.query<{ orders: number; revenue: number; average_order_value: number }>(BUSINESS_QUESTIONS.average_order_value.sql, [orgId, from ?? null, to ?? null, 1])).rows[0],
+          grouped: (await db.query<Record<string, string | number>>(BUSINESS_QUESTIONS[question].sql, [orgId, from ?? null, to ?? null, limit + 1])).rows,
         }));
 
         const totals = { orders: all?.orders ?? 0, revenue: all?.revenue ?? 0, averageOrderValue: all?.average_order_value ?? 0 };

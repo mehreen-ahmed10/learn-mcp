@@ -4,6 +4,9 @@
 //   npm run db:migrate            your dev branch    (DATABASE_URL from .env.step-06-dev)
 //   npm run db:migrate:step-06    the step-06 branch (DATABASE_URL from .env.step-06)
 //
+// A migration that reads or writes business rows must set the company first, like everyone else:
+//   SELECT set_config('app.tenant_id', '<company>', true);   (see 0007_row_level_security.sql)
+//
 // It runs in Node.js on your computer, not in the Worker. Node 26 runs TypeScript directly.
 
 import { createHash } from "node:crypto";

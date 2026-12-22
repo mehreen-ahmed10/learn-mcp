@@ -1,8 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { identityFrom } from "./auth/identity";
-import { CommitUnknownError, inTransaction, type Db } from "./db";
-import { isoDate, toolError } from "./tool-helpers";
+import { CommitUnknownError, type Db } from "./db";
+import { forTenant } from "./tenant";
+import { isoDate, logFailure, toolError } from "./tool-helpers";
 
 // The server's one tool that writes. The model says who is buying what and how many. The
 // company comes from the token, the price from the catalog, and the order number from the
@@ -103,15 +103,18 @@ async function saveOrder(db: Db, orgId: string, order: NewOrder, date: string): 
 
   // One order at a time per company from here to COMMIT. Without this lock, two orders created
   // at the same moment would both read the same highest number. Other companies don't wait.
-  // It is a transaction lock, the only kind that works through Hyperdrive's pool.
+  // It is a transaction lock, the only kind that works through Hyperdrive's pool. Waiting for
+  // a turn is not a slow query, so it gets longer than forTenant's limit.
+  await db.query("SELECT set_config('statement_timeout', '10000', true)");
   await db.query("SELECT pg_advisory_xact_lock(hashtextextended('order-number:' || $1, 0))", [orgId]);
-  const next = await db.query<{ order_id: string }>(
-    "SELECT 'SO-' || (coalesce(max(substring(order_id FROM '^SO-([0-9]{1,15})$')::bigint), 10000) + 1) AS order_id FROM orders WHERE org_id = $1",
-    [orgId],
+  const added = await db.query<{ order_id: string }>(
+    `INSERT INTO orders (org_id, order_id, customer_id, order_date)
+     SELECT $1, 'SO-' || (coalesce(max(substring(order_id FROM '^SO-([0-9]{1,15})$')::bigint), 10000) + 1), $2::int, $3::date
+       FROM orders WHERE org_id = $1
+     RETURNING order_id`,
+    [orgId, customer.id, date],
   );
-  const orderId = next.rows[0]!.order_id;
-
-  await db.query("INSERT INTO orders (org_id, order_id, customer_id, order_date) VALUES ($1, $2, $3, $4)", [orgId, orderId, customer.id, date]);
+  const orderId = added.rows[0]!.order_id;
 
   // unit_price is a copy of today's list price, on purpose (migration 0004): when the catalog
   // price changes later, this order must keep the price it was sold at.
@@ -148,8 +151,6 @@ export function registerCreateOrder(server: McpServer): void {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async (order, ctx) => {
-      const { orgId } = identityFrom(ctx);
-
       const names = order.items.map((item) => item.product.toLowerCase());
       const repeated = order.items.find((item, i) => names.indexOf(item.product.toLowerCase()) !== i);
       if (repeated) return toolError(`The order was not saved. "${repeated.product}" is listed more than once. List each product once, with the full quantity.`);
@@ -159,14 +160,13 @@ export function registerCreateOrder(server: McpServer): void {
       if (date < "2000-01-01") return toolError(`The order was not saved. order_date (${date}) is too long ago to be right. Check the year with the user.`);
 
       try {
-        const saved = await inTransaction((db) => saveOrder(db, orgId, order, date));
+        const saved = await forTenant(ctx, (db, orgId) => saveOrder(db, orgId, order, date));
         const lines = saved.items.map((i) => `- ${i.quantity} x ${i.product} at ${i.unitPrice} = ${i.lineTotal}`);
         const text = `Created order ${saved.orderId} for ${saved.customer} (${saved.customerEmail}), dated ${saved.date} (PKR):\n${lines.join("\n")}\nTotal ${saved.total}`;
         return { content: [{ type: "text" as const, text }], structuredContent: saved };
       } catch (error) {
         if (error instanceof OrderProblem) return toolError(`The order was not saved.\n${error.message}`);
-        // As in safelyQuery, the details go to the logs only.
-        console.error(JSON.stringify({ event: "tool_failed", tool: "create_order", message: error instanceof Error ? error.message : String(error) }));
+        logFailure("create_order", ctx, error);
         if (error instanceof CommitUnknownError) {
           return toolError("The connection dropped while saving, so the order may or may not exist. Don't try again yet: use list_orders to look for it, and create it only if it isn't there.");
         }

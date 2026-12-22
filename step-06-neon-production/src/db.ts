@@ -2,7 +2,8 @@ import { env } from "cloudflare:workers";
 // pg is a CommonJS package, so we take Client from its default export.
 import pg from "pg";
 
-// The one place the server talks to Postgres. Tools call withDb and never import pg themselves.
+// The one place the server talks to Postgres. Tools never use this file: they call forTenant
+// (src/tenant.ts), which sets the company first.
 //
 // The connection goes to Hyperdrive, which keeps a pool of open connections to Neon. Opening
 // one here is cheap, because the slow part (reaching Neon, TLS, logging in) is already done.
@@ -10,6 +11,19 @@ import pg from "pg";
 // else. So anything set on the connection must be set inside the transaction that needs it.
 
 export type Db = pg.Client;
+
+/**
+ * What went wrong, for the logs: Postgres's five-character error code (57014 is a query that
+ * ran out of time) or a few words of our own. Never the error's text, because Postgres may
+ * quote a row in it, and logs are read by people who may not see a company's rows.
+ */
+export function failureKind(error: unknown): string {
+  const { code, message, name } = (error ?? {}) as { code?: unknown; message?: unknown; name?: unknown };
+  if (typeof code === "string" && /^[A-Z0-9_]{3,30}$/.test(code)) return code;
+  if (/timeout/i.test(String(message))) return "connection_timeout";
+  if (/terminated|closed/i.test(String(message))) return "connection_dropped";
+  return typeof name === "string" ? name : "unknown";
+}
 
 // Long enough for Neon to wake up after scaling to zero, short enough not to leave the user waiting.
 const CONNECT_TIMEOUT_MS = 5_000;
@@ -26,17 +40,21 @@ export async function withDb<T>(work: (db: Db) => Promise<T>): Promise<T> {
   // an "error" event. With no listener, Node-style event emitters throw it as an unhandled
   // error and the whole request crashes. With one, we log it and the query in flight fails
   // normally, so the tool can return a clear message.
+  // Once we are closing, a dropped connection is what we asked for, so it isn't logged.
+  let closing = false;
   client.on("error", (error) => {
-    console.error(JSON.stringify({ event: "postgres_connection_error", message: error.message }));
+    if (closing) return;
+    console.error(JSON.stringify({ event: "postgres_connection_error", failure: failureKind(error) }));
   });
 
   await client.connect();
   try {
     return await work(client);
   } finally {
+    closing = true;
     // Closing can fail too if the connection is already gone; that must not hide the real result.
     await client.end().catch((error: unknown) => {
-      console.error(JSON.stringify({ event: "postgres_close_error", message: String(error) }));
+      console.error(JSON.stringify({ event: "postgres_close_error", failure: failureKind(error) }));
     });
   }
 }

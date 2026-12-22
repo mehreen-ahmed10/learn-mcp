@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { signUpAndConnect, type Connection } from "./auth-helpers";
 import { callMcp, callTool } from "./mcp-client";
 import { asOwner } from "./owner-db";
@@ -76,11 +76,15 @@ describe.skipIf(!env.TEST_OWNER_URL)("create_order", () => {
       db.query(`CREATE FUNCTION break_lines() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'secret detail'; END $$;
                 CREATE TRIGGER break_lines BEFORE INSERT ON order_items FOR EACH ROW WHEN (NEW.org_id = '${who.orgId}') EXECUTE FUNCTION break_lines();`),
     );
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const message = await refused({ customer: "Indus Traders", items: [OIL] }, who);
       expect(message).toContain("The order was not saved");
       expect(message).not.toContain("secret detail");
+      // The log says which company, which tool and Postgres's code for the failure, and nothing else.
+      expect(log.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([{ event: "tool_failed", org: `org:${who.orgId}`, tool: "create_order", failure: "P0001" }]);
     } finally {
+      log.mockRestore();
       await asOwner((db) => db.query("DROP FUNCTION break_lines CASCADE"));
     }
     expect((await create({ customer: "Indus Traders", items: [OIL] }, who)).orderId).toBe("SO-10153");

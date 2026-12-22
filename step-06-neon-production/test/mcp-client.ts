@@ -5,6 +5,11 @@ import { defaultUser } from "./auth-helpers";
 // would. Without a token, it signs in as this test file's default user.
 export async function callMcp(id: number, method: string, params: unknown, token?: string): Promise<unknown> {
   const response = await postMcp({ jsonrpc: "2.0", id, method, params }, token ?? (await defaultUser()).token);
+  return readReply(response);
+}
+
+/** The JSON-RPC message inside a 200 response. */
+export async function readReply(response: Response): Promise<unknown> {
   if (response.status !== 200) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
 
   // Streamable HTTP may answer as plain JSON or as a server-sent event stream.
@@ -19,7 +24,11 @@ export async function callMcp(id: number, method: string, params: unknown, token
 
 // The raw HTTP call, for tests that check the status code itself. No token: no header.
 export function postMcp(message: unknown, token?: string): Promise<Response> {
-  return exports.default.fetch("http://localhost:8787/mcp", {
+  return exports.default.fetch(mcpRequest(message, token));
+}
+
+export function mcpRequest(message: unknown, token?: string): Request {
+  return new Request("http://localhost:8787/mcp", {
     method: "POST",
     headers: {
       // A real client always sends Host; an in-runtime fetch doesn't, and the handler rejects requests without it.

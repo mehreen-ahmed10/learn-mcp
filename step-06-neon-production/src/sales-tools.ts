@@ -1,8 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { identityFrom } from "./auth/identity";
-import { withDb } from "./db";
+import type { ServerContext } from "@modelcontextprotocol/server";
 import { BUSINESS_QUESTIONS, QUESTION_NAMES } from "./sales-queries";
+import { forTenant } from "./tenant";
 import { isoDate, safelyQuery, toolError, wrongWayRound } from "./tool-helpers";
 
 // The three sales tools. All of them only read, all of them run SQL written here (never
@@ -42,8 +42,8 @@ const describeSchemaOutput = z.object({
 
 type SchemaTable = z.infer<typeof describeSchemaOutput>["tables"][number];
 
-async function describeSchema(orgId: string): Promise<SchemaTable[]> {
-  return withDb(async (db) => {
+async function describeSchema(ctx: Pick<ServerContext, "http">): Promise<SchemaTable[]> {
+  return forTenant(ctx, async (db, orgId) => {
     const columns = await db.query<{ table_name: string; column_name: string; data_type: string; nullable: boolean }>(
       `SELECT table_name::text, column_name::text, data_type::text, is_nullable = 'YES' AS nullable
          FROM information_schema.columns
@@ -285,9 +285,8 @@ export function registerSalesTools(server: McpServer): void {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async (_input, ctx) => {
-      const { orgId } = identityFrom(ctx);
-      return safelyQuery("describe_schema", async () => {
-        const tables = await describeSchema(orgId);
+      return safelyQuery("describe_schema", ctx, async () => {
+        const tables = await describeSchema(ctx);
         return { content: [{ type: "text" as const, text: schemaText(tables) }], structuredContent: { tables } };
       });
     },
@@ -304,11 +303,10 @@ export function registerSalesTools(server: McpServer): void {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ question, from, to, limit }, ctx) => {
-      const { orgId } = identityFrom(ctx);
       if (from && to && from > to) return wrongWayRound(from, to);
-      return safelyQuery("answer_business_question", async () => {
+      return safelyQuery("answer_business_question", ctx, async () => {
         // Fixed SQL, picked by name. The four values are bound parameters, never pasted into the SQL.
-        const { rows } = await withDb((db) => db.query<Record<string, string | number | null>>(BUSINESS_QUESTIONS[question].sql, [orgId, from ?? null, to ?? null, limit]));
+        const { rows } = await forTenant(ctx, (db, orgId) => db.query<Record<string, string | number | null>>(BUSINESS_QUESTIONS[question].sql, [orgId, from ?? null, to ?? null, limit]));
         const period = from || to ? ` from ${from ?? "the first order"} to ${to ?? "the latest order"}` : "";
         const text = rows.length
           ? `${question}${period} (PKR):\n${rowsText(rows)}`
@@ -329,10 +327,9 @@ export function registerSalesTools(server: McpServer): void {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ question }, ctx) => {
-      const { orgId } = identityFrom(ctx);
       const comparison: Comparison = COMPARISONS[question];
-      return safelyQuery("compare_designs", async () => {
-        const result = await withDb(async (db) => {
+      return safelyQuery("compare_designs", ctx, async () => {
+        const result = await forTenant(ctx, async (db, orgId) => {
           const own = await db.query<{ customers: number }>("SELECT count(*)::int AS customers FROM customers WHERE org_id = $1", [orgId]);
           if (!own.rows[0]?.customers) return null;
           const flat = (await db.query<Record<string, string | number | null>>(comparison.flatSql)).rows;
