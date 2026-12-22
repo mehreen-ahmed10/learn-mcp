@@ -23,7 +23,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("the sales tools", () => {
     };
     const tools = reply.result.tools;
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ["answer_business_question", "compare_designs", "describe_schema", "get_sales_summary", "list_company_members", "list_orders", "who_am_i"].sort(),
+      ["answer_business_question", "compare_designs", "create_order", "describe_schema", "get_sales_summary", "list_company_members", "list_orders", "who_am_i"].sort(),
     );
     for (const name of ["describe_schema", "answer_business_question", "compare_designs", "list_orders", "get_sales_summary"]) {
       expect(tools.find((t) => t.name === name)?.annotations?.readOnlyHint).toBe(true);

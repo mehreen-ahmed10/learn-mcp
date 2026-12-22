@@ -40,3 +40,30 @@ export async function withDb<T>(work: (db: Db) => Promise<T>): Promise<T> {
     });
   }
 }
+
+/** COMMIT was sent but its answer never came back, so nobody knows whether the work was saved. */
+export class CommitUnknownError extends Error {}
+
+/**
+ * Runs the work in one transaction: everything it writes is saved together, or, if anything
+ * throws, nothing is.
+ */
+export function inTransaction<T>(work: (db: Db) => Promise<T>): Promise<T> {
+  return withDb(async (db) => {
+    await db.query("BEGIN");
+    let result: T;
+    try {
+      result = await work(db);
+    } catch (error) {
+      // If the connection is gone, Postgres has already undone the work by itself.
+      await db.query("ROLLBACK").catch(() => {});
+      throw error;
+    }
+    try {
+      await db.query("COMMIT");
+    } catch (error) {
+      throw new CommitUnknownError(error instanceof Error ? error.message : String(error));
+    }
+    return result;
+  });
+}
