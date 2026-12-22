@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { identityFrom, toRole } from "./auth/identity";
+import { registerOrderTools } from "./order-tools";
 import { registerSalesTools } from "./sales-tools";
 
 // Tool names, descriptions and schemas are prompts: the model reads them to decide
@@ -8,7 +9,8 @@ import { registerSalesTools } from "./sales-tools";
 // use it, and which sibling tool to use instead.
 //
 // This file holds the account tools (who_am_i, list_company_members), which read the
-// sign-in database (D1). The sales tools, which read Neon, are in sales-tools.ts.
+// sign-in database (D1). The sales tools, which read Neon, are in
+// sales-tools.ts and order-tools.ts.
 
 // A company in this step has a handful of people; this cap keeps the reply small if not.
 const MAX_MEMBERS = 100;
@@ -125,4 +127,5 @@ export function registerTools(server: McpServer, authDb: D1Database): void {
   );
 
   registerSalesTools(server);
+  registerOrderTools(server);
 }

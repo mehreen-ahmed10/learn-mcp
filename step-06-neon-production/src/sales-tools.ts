@@ -3,6 +3,7 @@ import { z } from "zod";
 import { identityFrom } from "./auth/identity";
 import { withDb } from "./db";
 import { BUSINESS_QUESTIONS, QUESTION_NAMES } from "./sales-queries";
+import { isoDate, safelyQuery, toolError, wrongWayRound } from "./tool-helpers";
 
 // The three sales tools. All of them only read, all of them run SQL written here (never
 // SQL from the model), and every query is limited to the caller's company: org_id comes
@@ -119,8 +120,6 @@ function schemaText(tables: SchemaTable[]): string {
 }
 
 // ---------- answer_business_question ----------
-
-const isoDate = z.iso.date("Use a date like 2026-03-31 (year-month-day).");
 
 const answerInput = z.object({
   question: z
@@ -272,20 +271,6 @@ const compareOutput = z.object({
 
 // ---------- registration ----------
 
-type ToolError = { isError: true; content: { type: "text"; text: string }[] };
-const toolError = (text: string): ToolError => ({ isError: true, content: [{ type: "text", text }] });
-
-// A database failure becomes a clear, recoverable message for the model. The details go to
-// the Worker's logs only: Postgres error text can reveal table and column internals.
-async function safelyQuery<T>(tool: string, work: () => Promise<T>): Promise<T | ToolError> {
-  try {
-    return await work();
-  } catch (error) {
-    console.error(JSON.stringify({ event: "tool_failed", tool, message: error instanceof Error ? error.message : String(error) }));
-    return toolError(`${tool} couldn't reach the sales database just now. Nothing was changed. Try again in a moment; if it keeps failing, tell the user the sales database is having trouble.`);
-  }
-}
-
 const NO_SALES = "Your company has no sales data yet, so there is nothing to answer from. Ask your company's admin to load the sample data (npm run db:seed).";
 
 export function registerSalesTools(server: McpServer): void {
@@ -313,14 +298,14 @@ export function registerSalesTools(server: McpServer): void {
     {
       title: "Answer a sales question",
       description:
-        "Answer one of ten fixed business questions about the user's company's sales, such as monthly revenue, top products or best customers, optionally for a date range. Use this whenever the user asks about sales, revenue, customers or products; pick the closest question and set from and to for a period like \"last quarter\". It never runs SQL: if no question fits, tell the user which questions it can answer. Money is in Pakistani rupees (PKR).",
+        "Answer one of ten fixed business questions about the user's company's sales, such as monthly revenue, top products or best customers, optionally for a date range. Use this whenever the user asks about sales, revenue, customers or products; pick the closest question and set from and to for a period like \"last quarter\". It never runs SQL: if no question fits, tell the user which questions it can answer. For totals by month, product or customer, prefer get_sales_summary; for individual orders, use list_orders. Money is in Pakistani rupees (PKR).",
       inputSchema: answerInput,
       outputSchema: answerOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ question, from, to, limit }, ctx) => {
       const { orgId } = identityFrom(ctx);
-      if (from && to && from > to) return toolError(`from (${from}) is after to (${to}). Swap them, or leave one out.`);
+      if (from && to && from > to) return wrongWayRound(from, to);
       return safelyQuery("answer_business_question", async () => {
         // Fixed SQL, picked by name. The four values are bound parameters, never pasted into the SQL.
         const { rows } = await withDb((db) => db.query<Record<string, string | number | null>>(BUSINESS_QUESTIONS[question].sql, [orgId, from ?? null, to ?? null, limit]));
