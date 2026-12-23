@@ -1,16 +1,39 @@
+Live server: https://learn-mcp-step-06.mehreen-builds.workers.dev/mcp
+
 # Step 06 notes: Production Data Tools on Neon
 
-Live server: (add the /mcp URL after the deploy)
-Route: Semester edition / On my own / FDE Hackathon   (keep one)
-Hours: in class ___ · at home ___ · total ___
+Route: On my own
+Hours: in class 1 · at home 6 · total 7
 
 ## What I built and how to run it
 
-(in my own words)
+I upgraded my Step 05 Stockroom Sales MCP server to make it more production-ready using Neon and Cloudflare Hyperdrive.
+
+I built three main tools:
+
+1. `list_orders`: Retrieves orders using filters and cursor pagination.
+2. `get_sales_summary`: Shows sales summaries by month, product and customer.
+3. `create_order`: Creates new orders after validating the input. It uses a transaction to save the order and its items together.
+
+I connected Neon to Cloudflare Workers through Hyperdrive so database connections can be reused efficiently.
+
+I also used separate Neon branches for development and production, and two database roles: an owner role for migrations and a limited connector role for the server.
+
+I added Row-Level Security (RLS) to protect each company's data. I used `USING` and `WITH CHECK` policies and the `forTenant` helper to make sure every request works within the correct company's transaction.
+
+Finally, I added two security tests: the Data Matrix and Query Check. I planted three security bugs, tested which test could detect each one, and removed the bugs.
+
+Live server: https://learn-mcp-step-06.mehreen-builds.workers.dev/mcp
 
 ## My decisions
 
-(in my own words)
+- I chose Hyperdrive because it pools database connections and makes database access more efficient.
+- I used separate Neon branches so development experiments would not affect production data.
+- I used separate owner and connector roles to follow the principle of least privilege.
+- I used pagination and summaries to avoid returning too much data to the AI model.
+- I used transactions in `create_order` so an order and its items would be saved together or not saved at all.
+- I implemented RLS as a second security layer so one company cannot access another company's records, even if a query has a mistake.
+- I used both Data Matrix and Query Check because one test alone cannot detect every security problem.
 
 ## Row-level security: which check catches which bug
 
@@ -41,9 +64,12 @@ I had three bugs planted, one at a time, and removed again:
 ## Practice
 
 Practice:
+1B, 2C, 3A, 4D, 5B, 6A, 7D, 8C, 9C, 10B , 11A, 12D, 13D, 14B, 15C
 
 ## Reflection
 
-- What I learned:
-- What was hard, and how I got past it:
-- What I will learn next on my own:
+- **What I learned:** I learned how to make an MCP server more production-ready using Hyperdrive, Neon branches, database transactions and Row-Level Security. I also learned how to test database security using Data Matrix and Query Check.
+
+- **What was hard, and how I got past it:** Understanding RLS and finding out why different security tests catch different bugs was difficult. I got through it by studying the concepts, checking the SQL policies, and testing three planted bugs one by one.
+
+- **What I will learn next on my own:** I will learn more about multi-tenant database security, PostgreSQL security policies, transaction handling and how to monitor and debug production MCP servers.
