@@ -114,7 +114,7 @@ Later steps carry the same context outside the request: `tenantObjectName(ctx)` 
 | 4 | The `tenants` table, the router, the dedicated database, and migrations across every database | Done 2026-12-24 |
 | 5 | Company settings with the KV cache, members, invitations and the company picker | Done 2026-12-24 |
 | 6 (optional) | Single sign-on for one company | To do |
-| 7 | The cross-tenant tests, with the results recorded below | To do |
+| 7 | The cross-tenant tests, with the results recorded below | Done 2026-12-25 |
 | 8 | Deploy, and confirm which database each company reached | To do |
 
 ### Decided while building prompt 3
@@ -155,7 +155,27 @@ Later steps carry the same context outside the request: `tenantObjectName(ctx)` 
 
 ## Test results
 
-Not run yet. Prompt 7 fills this in.
+Run on 2026-12-25 on this PC, against a temporary Neon branch: **every attack failed.** The cross-tenant suite passed 25 of 25 tests, and the whole test run 208 of 208. The deployed server hasn't been tested yet: prompt 8 does that.
+
+The suite is in `test/tenancy/` and runs with `npm test`. It has two companies, one on the shared tier and one on its own database. Each attacks the other, so every row below was tried both ways. A copy of each company's rows was also put in the *other* company's database, as if someone had made a mistake, so the guards behind the router were tested too.
+
+| What the attacker tried | What happened |
+| --- | --- |
+| Every tool, aimed at the other company by name, email, ID and order number | Nothing of theirs shown, nothing of theirs changed |
+| Guessed order numbers | The same answer as for an order that never existed |
+| Naming their people when inviting or removing | The same words as for an address nobody has |
+| Forged page bookmarks for `list_orders` | Theirs refused; an edited one of my own shows only my own orders |
+| Resources and prompts, with guessed `note://` and other addresses | This server offers none, and none opened |
+| Cache keys made to look like the other company's | Every key starts with the attacker's own company |
+| Queries on every table with no `WHERE` clause | Row-level security returned only the attacker's rows |
+| Every reading tool, and the settings update, with the company filter cut out of its queries | Row-level security still blocked it |
+| Switching to the other company, and a token edited to name it | 403, and 401 |
+| Better Auth's own web addresses for companies and members | All refused |
+| A removed member: every tool, a refresh, a new connection | 403, refused, and only their own company is offered |
+
+**Does the suite notice a leak?** With both guards switched off, the same attacks do find the other company's customers, products and orders. Four bugs were also planted, one at a time: a member list without its company filter, a cache key without the company, a member lookup without the company, and row-level security off on one table. The suite missed the member lookup at first, because a second check stopped the removal, though the wording would have revealed that the person exists. An attack was added for that, and all four are now caught.
+
+**What it doesn't prove.** It covers the attacks we thought of. A new tool, resource or prompt fails the suite until someone adds an attack for it. Later kinds of work, such as queues and events, need their own.
 
 ## Sources
 

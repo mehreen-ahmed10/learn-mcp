@@ -11,6 +11,8 @@ export interface Connection {
   token: string;
   userId: string;
   orgId: string;
+  /** What the app would send later to get a new token without the user. */
+  refresh: { client_id: string; refresh_token: string };
 }
 
 // A tiny browser with a cookie jar, because Better Auth keeps the signed-in session in a cookie.
@@ -132,14 +134,14 @@ export async function connect(browser: Browser, pick?: string): Promise<Connecti
       resource: `${BASE}/mcp`,
     }),
   });
-  const tokens = (await tokenResponse.json()) as { access_token?: string };
+  const tokens = (await tokenResponse.json()) as { access_token?: string; refresh_token: string };
   if (!tokens.access_token) throw new Error(`No access token: ${JSON.stringify(tokens)}`);
 
   const claims = JSON.parse(atob(tokens.access_token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as {
     sub: string;
     org_id: string;
   };
-  return { token: tokens.access_token, userId: claims.sub, orgId: claims.org_id };
+  return { token: tokens.access_token, userId: claims.sub, orgId: claims.org_id, refresh: { client_id: clientId, refresh_token: tokens.refresh_token } };
 }
 
 // One signed-in user per test file, created on first use, for tests that just need a caller.
