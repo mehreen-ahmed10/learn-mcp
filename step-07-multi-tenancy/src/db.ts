@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 // pg is a CommonJS package, so we take Client from its default export.
 import pg from "pg";
 
@@ -32,12 +31,12 @@ export type LogFields = Record<string, string>;
 const CONNECT_TIMEOUT_MS = 5_000;
 
 /**
- * Opens a connection for one piece of work, runs it, and always closes the connection.
+ * Opens a connection to one database (which one is the tenant router's choice) for one piece of work, runs it, and always closes the connection.
  * A Worker must not keep a connection (or any data) between requests (book lesson 17.4),
  * so every request opens its own and closes it in `finally`, even when the work fails.
  */
-export async function withDb<T>(work: (db: Db) => Promise<T>, who: LogFields = {}): Promise<T> {
-  const client = new pg.Client({ connectionString: env.HYPERDRIVE.connectionString, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
+export async function withDb<T>(database: Hyperdrive, work: (db: Db) => Promise<T>, who: LogFields = {}): Promise<T> {
+  const client = new pg.Client({ connectionString: database.connectionString, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
 
   // If the connection drops while it is idle (Neon scales to zero, networks blip), pg emits
   // an "error" event. With no listener, Node-style event emitters throw it as an unhandled
@@ -69,8 +68,8 @@ export class CommitUnknownError extends Error {}
  * Runs the work in one transaction: everything it writes is saved together, or, if anything
  * throws, nothing is.
  */
-export function inTransaction<T>(work: (db: Db) => Promise<T>, who: LogFields): Promise<T> {
-  return withDb(async (db) => {
+export function inTransaction<T>(database: Hyperdrive, work: (db: Db) => Promise<T>, who: LogFields): Promise<T> {
+  return withDb(database, async (db) => {
     await db.query("BEGIN");
     let result: T;
     try {

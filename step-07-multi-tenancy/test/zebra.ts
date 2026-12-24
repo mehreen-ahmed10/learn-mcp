@@ -11,7 +11,7 @@ import { asOwner } from "./owner-db";
 export const ZEBRA_TOTALS = { orders: 3, revenue: 2300 };
 export const ZEBRA_ROWS = { categories: 1, products: 2, customers: 4, orders: 3, order_items: 4 };
 
-export async function loadZebra(orgId: string): Promise<void> {
+export async function loadZebra(orgId: string, url?: string): Promise<void> {
   await asOwner(async (db) => {
     const run = (sql: string) => db.query(sql, [orgId]);
     await db.query("BEGIN");
@@ -24,7 +24,7 @@ export async function loadZebra(orgId: string): Promise<void> {
     await run(`INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price) VALUES
       ($1, 'SO-10001', 1, 10, 50), ($1, 'SO-10001', 2, 2, 100), ($1, 'SO-10002', 2, 5, 120), ($1, 'SO-10003', 1, 20, 50)`);
     await db.query("COMMIT");
-  });
+  }, url);
 }
 
 /** Names and emails that belong to the demo company, and so to every company seeded from it. Zebra must never see one. */

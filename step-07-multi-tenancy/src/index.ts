@@ -24,6 +24,10 @@ const auth = createAuth({
   database: env.AUTH_DB,
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
+  // Every new company starts on the shared database. Only the operator's script can move it (scripts/move-tenant.ts).
+  onNewCompany: async (orgId) => {
+    await env.AUTH_DB.prepare("INSERT INTO tenants (org_id, tier, database_binding) VALUES (?, 'shared', 'HYPERDRIVE')").bind(orgId).run();
+  },
   firstCompanyOf: async (userId) => {
     const row = await env.AUTH_DB.prepare(
       "SELECT organizationId FROM member WHERE userId = ? ORDER BY createdAt LIMIT 1",
@@ -76,7 +80,10 @@ const protectedMcp = requireMcpAuth(
     // The one place a request learns whose it is. Membership and role are looked up now, not
     // taken from the token, so a removal or a demotion counts from the very next call.
     const tenant = await resolveTenant(env.AUTH_DB, { orgId, userId, requestId: crypto.randomUUID() });
-    if (!tenant) {
+    if (tenant === "not_set_up") {
+      return forbidden("Your company isn't fully set up on this server yet, so nothing was read or changed. Ask the server's operator to finish setting it up.");
+    }
+    if (tenant === "not_a_member") {
       return forbidden("You are no longer a member of the company you connected with. Ask its admin, or connect again.");
     }
 

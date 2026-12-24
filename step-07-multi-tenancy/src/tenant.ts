@@ -1,6 +1,7 @@
 import type { AuthInfo, ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { inTransaction, type Db } from "./db";
+import { databaseFor } from "./tenant-router";
 
 // THE TENANT MODULE. A tenant is one customer company. Everything the server needs to know
 // about "whose request is this?" is worked out here, once per request, and handed to every
@@ -10,14 +11,15 @@ import { inTransaction, type Db } from "./db";
 //                  connect, and the token speaks for that company for its whole life.
 //   role           from the member table, read on every request. So someone who is removed or
 //                  demoted loses access on their next call, not when their token runs out.
-//   tier           which kind of database the company has. Only forTenant may care.
+//   tier, database which kind of database holds the company's rows, and its binding's name, from
+//                  the tenants table. They are for the router (src/tenant-router.ts) and the log.
+//                  Tools never look at them.
 //
 // Membership decides which company's data a call may touch. The role decides what it may do there.
 
 export type Role = "admin" | "member";
 
-// Everyone is on the shared database for now. The next prompt adds the tenants table and reads
-// the tier from it, in resolveTenant below.
+// shared: one database for many companies. enterprise: a database of the company's own.
 export type Tier = "shared" | "enterprise";
 
 /**
@@ -33,7 +35,7 @@ export const tenantEnvelopeSchema = z.strictObject({
 export type TenantEnvelope = z.infer<typeof tenantEnvelopeSchema>;
 
 /** The caller of this request. Read-only, so no tool can change whose request it is. */
-export type TenantContext = Readonly<TenantEnvelope & { role: Role; tier: Tier }>;
+export type TenantContext = Readonly<TenantEnvelope & { role: Role; tier: Tier; database: string }>;
 
 // The organization plugin's roles. We create companies with an admin, and later members
 // default to member; "owner" is Better Auth's built-in top role, treated as admin.
@@ -43,17 +45,32 @@ export function toRole(stored: string): Role | null {
   return null; // an unknown role gets no access rather than a guess
 }
 
+/** Why there is no tenant context: not in the company, or the company has no usable database. */
+export type Refusal = "not_a_member" | "not_set_up";
+
 /**
- * Turns "this user, for this company" into a tenant context, or null if they are not a member
- * of that company right now. Never remember the answer: the next request must ask again.
+ * Turns "this user, for this company" into a tenant context, or says why not. Never remember the
+ * answer: the next request must ask again.
  */
-export async function resolveTenant(authDb: D1Database, { orgId, userId, requestId }: TenantEnvelope): Promise<TenantContext | null> {
+export async function resolveTenant(authDb: D1Database, { orgId, userId, requestId }: TenantEnvelope): Promise<TenantContext | Refusal> {
   const row = await authDb
-    .prepare("SELECT role FROM member WHERE userId = ? AND organizationId = ? LIMIT 1")
+    .prepare(
+      `SELECT m.role, t.tier, t.database_binding AS database
+         FROM member m LEFT JOIN tenants t ON t.org_id = m.organizationId
+        WHERE m.userId = ? AND m.organizationId = ? LIMIT 1`,
+    )
     .bind(userId, orgId)
-    .first<{ role: string }>();
+    .first<{ role: string; tier: Tier | null; database: string | null }>();
   const role = row && toRole(row.role);
-  return role ? Object.freeze({ orgId, userId, requestId, role, tier: "shared" as const }) : null;
+  if (!role) return "not_a_member";
+
+  const { tier, database } = row;
+  if (!tier || !database || !databaseFor({ tier, database })) {
+    // Our mistake, not the caller's: someone must look at this company's row in tenants.
+    console.error(JSON.stringify({ event: "tenant_not_set_up", org: companyName({ orgId }), user: userId, request: requestId, database }));
+    return "not_set_up";
+  }
+  return Object.freeze({ orgId, userId, requestId, role, tier, database });
 }
 
 /** Puts the tenant context where the SDK hands it to every handler of this request. */
@@ -103,8 +120,8 @@ export const tenantObjectName = (tenant: Pick<TenantContext, "orgId" | "userId">
 /** What to send with work that happens later. Only these three fields leave the request. */
 export const tenantEnvelope = ({ orgId, userId, requestId }: TenantContext): TenantEnvelope => ({ orgId, userId, requestId });
 
-/** What every log line says about the caller: IDs only, never a name, an email or a row. */
-export const logFields = (tenant: TenantContext) => ({ org: companyName(tenant), user: tenant.userId, request: tenant.requestId });
+/** What every log line says about the caller: IDs and the database's binding, never a name, an email or a row. */
+export const logFields = (tenant: TenantContext) => ({ org: companyName(tenant), user: tenant.userId, request: tenant.requestId, database: tenant.database });
 
 // ---------- the business database ----------
 
@@ -114,7 +131,8 @@ const QUERY_TIMEOUT_MS = "3000";
 /**
  * Runs a tool's queries as the caller's company, in one transaction. It is the only way a tool
  * reaches the business tables: none opens a connection or sets the company itself. That leaves
- * one place to get right, and to check.
+ * one place to get right, and to check. The router picks the database, shared or the company's
+ * own. Everything after that is the same for both, row-level security included.
  *
  * The company is set for this transaction only (the "true"), because the connection goes back to
  * Hyperdrive's pool afterwards and the next transaction on it may belong to another company.
@@ -124,7 +142,10 @@ const QUERY_TIMEOUT_MS = "3000";
  * the second: a mistake in one is caught by the other.
  */
 export function forTenant<T>(tenant: TenantContext, work: (db: Db, orgId: string) => Promise<T>): Promise<T> {
-  return inTransaction(async (db) => {
+  const database = databaseFor(tenant);
+  // resolveTenant has already checked this. Checked again, because the only other choice is a wrong database.
+  if (!database) throw new Error("This company has no usable database.");
+  return inTransaction(database, async (db) => {
     await db.query("SELECT set_config('app.tenant_id', $1, true), set_config('statement_timeout', $2, true)", [tenant.orgId, QUERY_TIMEOUT_MS]);
     return work(db, tenant.orgId);
   }, logFields(tenant));

@@ -36,6 +36,13 @@ export default defineConfig(({ mode }) => ({
 			HYPERDRIVE: bindings.hyperdrive({
 				id: "1dd450c19a8243f89e1ad7c912693535",
 			}),
+			// The retailer's own database: a separate Neon project, for a company on the enterprise tier.
+			// The tenants table says which company uses it (src/tenant-router.ts). Same role, same
+			// migrations and caching off, like the shared one. Every binding here must also be in
+			// scripts/tenant-databases.ts, so its migrations are never forgotten.
+			HYPERDRIVE_RETAILER: bindings.hyperdrive({
+				id: "e41f78f53ca442049f7f48147054203b",
+			}),
 		},
 	},
 }));

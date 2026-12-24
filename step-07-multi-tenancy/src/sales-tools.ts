@@ -271,7 +271,7 @@ const compareOutput = z.object({
 
 // ---------- registration ----------
 
-const NO_SALES = "Your company has no sales data yet, so there is nothing to answer from. Ask your company's admin to load the sample data (npm run db:seed).";
+const NO_SALES = "Your company has no sales data yet, so there is nothing to answer from. Ask the server's operator to load it.";
 
 export function registerSalesTools(server: McpServer): void {
   addTool(

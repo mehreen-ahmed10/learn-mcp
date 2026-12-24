@@ -1,11 +1,13 @@
+import { env } from "cloudflare:workers";
 import { withDb, type Db } from "../src/db";
 
 /**
  * The server's own connection (stockroom_connector), acting as one company, or as none (null).
+ * On the shared database unless told otherwise.
  * Everything it does is undone afterwards. It can do what a tool with a bug in it could do.
  */
-export function asCompany<T>(orgId: string | null, work: (db: Db) => Promise<T>): Promise<T> {
-  return withDb(async (db) => {
+export function asCompany<T>(orgId: string | null, work: (db: Db) => Promise<T>, database: Hyperdrive = env.HYPERDRIVE): Promise<T> {
+  return withDb(database, async (db) => {
     await db.query("BEGIN");
     try {
       if (orgId !== null) await db.query("SELECT set_config('app.tenant_id', $1, true)", [orgId]);

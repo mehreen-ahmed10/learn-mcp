@@ -7,7 +7,7 @@ import { callMcp, callTool, mcpRequest, postMcp, readReply, type ToolReply } fro
 // THE TENANT MODULE (src/tenant.ts): the helpers, then attempts to get past it. The attempts use
 // real sign-ins and real tokens, and each first proves the token works, so a refusal means something.
 
-const ali: TenantContext = { orgId: "orgA", userId: "ali", requestId: "req-1", role: "admin", tier: "shared" };
+const ali: TenantContext = { orgId: "orgA", userId: "ali", requestId: "req-1", role: "admin", tier: "shared", database: "HYPERDRIVE" };
 const sameAliElsewhere: TenantContext = { ...ali, orgId: "orgB" };
 
 describe("names that start with the company", () => {
@@ -57,11 +57,11 @@ describe("the tenant envelope", () => {
   it("gives later work today's role, and nothing at all once the person is removed", async () => {
     const rana = await signUpAndConnect("Rana");
     const envelope = { orgId: rana.orgId, userId: rana.userId, requestId: "req-1" };
-    expect(await resolveTenant(env.AUTH_DB, envelope)).toEqual({ ...envelope, role: "admin", tier: "shared" });
+    expect(await resolveTenant(env.AUTH_DB, envelope)).toEqual({ ...envelope, role: "admin", tier: "shared", database: "HYPERDRIVE" });
     await setRole(rana, "member");
     expect(await resolveTenant(env.AUTH_DB, envelope)).toMatchObject({ role: "member" });
     await removeFromCompany(rana);
-    expect(await resolveTenant(env.AUTH_DB, envelope)).toBeNull();
+    expect(await resolveTenant(env.AUTH_DB, envelope)).toBe("not_a_member");
   });
 });
 
@@ -76,7 +76,7 @@ describe("the tenant context", () => {
   it("can't be changed by a tool", async () => {
     const nadia = await signUpAndConnect("Nadia");
     const tenant = await resolveTenant(env.AUTH_DB, { ...nadia, requestId: "req-1" });
-    expect(() => Object.assign(tenant!, { orgId: "someone-else" })).toThrow(TypeError);
+    expect(() => Object.assign(tenant as TenantContext, { orgId: "someone-else" })).toThrow(TypeError);
   });
 
   it("fails when a handler runs without a signed-in caller", () => {
@@ -201,7 +201,7 @@ describe("the log", () => {
 
     const calls = lines.filter((line) => line.includes('"tool_call"')).map((line) => JSON.parse(line) as Record<string, unknown>);
     const { org, user } = logFields({ ...ali, orgId: lena.orgId, userId: lena.userId });
-    expect(calls).toEqual(["ok", "error"].map((outcome) => ({ event: "tool_call", org, user, request: expect.any(String), tool: "list_company_members", outcome, ms: expect.any(Number) })));
+    expect(calls).toEqual(["ok", "error"].map((outcome) => ({ event: "tool_call", org, user, request: expect.any(String), database: "HYPERDRIVE", tool: "list_company_members", outcome, ms: expect.any(Number) })));
     expect(calls[0]!.request).not.toBe(calls[1]!.request);
     expect(lines.join("\n")).not.toMatch(/lena[ .]|@example/i);
     expect(lines.join("\n")).not.toContain(lena.token);

@@ -18,14 +18,14 @@ describe("the test database", () => {
 // Skipped (not failed again) when there is no test database: the test above already says why.
 describe.skipIf(!env.TEST_OWNER_URL)("the Neon connection", () => {
   it("opens a connection, runs a query and closes it", async () => {
-    const result = await withDb((db) => db.query<{ answer: number }>("SELECT 1 + 1 AS answer"));
+    const result = await withDb(env.HYPERDRIVE, (db) => db.query<{ answer: number }>("SELECT 1 + 1 AS answer"));
     expect(result.rows[0]?.answer).toBe(2);
   });
 
   it("passes a SQL error back to the caller instead of crashing", async () => {
-    await expect(withDb((db) => db.query("SELECT * FROM a_table_that_does_not_exist"))).rejects.toThrow(/does not exist/);
+    await expect(withDb(env.HYPERDRIVE, (db) => db.query("SELECT * FROM a_table_that_does_not_exist"))).rejects.toThrow(/does not exist/);
     // The next request still works: the failed one closed its own connection.
-    const result = await withDb((db) => db.query("SELECT 1"));
+    const result = await withDb(env.HYPERDRIVE, (db) => db.query("SELECT 1"));
     expect(result.rowCount).toBe(1);
   });
 

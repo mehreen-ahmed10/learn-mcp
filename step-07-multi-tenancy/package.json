@@ -8,12 +8,13 @@
     "deploy": "cf deploy",
     "typecheck": "cf workers types && tsc",
     "test": "vitest run",
-    "db:migrate": "node --env-file=.env.step-07-dev scripts/migrate.ts",
-    "db:migrate:step-07": "node --env-file=.env.step-07 scripts/migrate.ts",
-    "db:connector-password": "node --env-file=.env.step-07-dev scripts/set-connector-password.ts dev",
-    "db:connector-password:step-07": "node --env-file=.env.step-07 scripts/set-connector-password.ts production",
-    "db:seed": "node --env-file=.env.step-07-dev scripts/seed-my-company.ts",
-    "db:seed:step-07": "node --env-file=.env.step-07 scripts/seed-my-company.ts"
+    "db:migrate": "node scripts/migrate.ts dev",
+    "db:migrate:all": "node scripts/migrate.ts live",
+    "db:connector-password": "node scripts/set-connector-password.ts dev",
+    "db:connector-password:live": "node scripts/set-connector-password.ts live",
+    "db:seed": "node scripts/seed-my-company.ts dev",
+    "db:seed:live": "node scripts/seed-my-company.ts live",
+    "tenant:move": "node scripts/move-tenant.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.31",

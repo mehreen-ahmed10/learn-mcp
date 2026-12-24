@@ -111,7 +111,7 @@ Later steps carry the same context outside the request: `tenantObjectName(ctx)` 
 | Prompt | Change | Status |
 | --- | --- | --- |
 | 3 | The tenant module, the context in every handler, the key and name helpers, the envelope, company in the cursor, and the log gaps | Done 2026-12-24 |
-| 4 | The `tenants` table, the router, the dedicated database, and migrations across every database | To do |
+| 4 | The `tenants` table, the router, the dedicated database, and migrations across every database | Done 2026-12-24 |
 | 5 | Company settings with the KV cache, members, invitations and the company picker | To do |
 | 6 (optional) | Single sign-on for one company | To do |
 | 7 | The cross-tenant tests, with the results recorded below | To do |
@@ -123,7 +123,16 @@ Later steps carry the same context outside the request: `tenantObjectName(ctx)` 
 - **Unknown input is refused, not ignored.** A model that sends `org_id` gets an error, so it can't believe it picked a company.
 - **The context also carries a request ID**, which the log lines and the envelope need.
 - **The envelope has no role.** Work that runs later calls `resolveTenant` again and gets today's role, or nothing if the person was removed.
-- **The tier is `shared` for everyone** until prompt 4 adds the `tenants` table.
+- **The tier was `shared` for everyone** until prompt 4 added the `tenants` table.
+
+### Decided while building prompt 4
+
+- **The database checks the pairing.** `tenants` refuses an enterprise company pointed at the shared database, a shared company pointed at a dedicated one, and two companies on one dedicated database.
+- **No usable database means no answer.** The router (`src/tenant-router.ts`) returns nothing and the request is refused with a clear message. It never falls back to the shared database.
+- **One list of databases** (`scripts/tenant-databases.ts`). `npm run db:migrate` updates the dev copy of every database and `npm run db:migrate:all` the live copy. A test fails if a Hyperdrive binding is missing from the list.
+- **Moving a company moves no rows.** `npm run tenant:move` only changes where the server looks, so it refuses if the company already has rows in another database.
+- **Log lines name the binding**, so prompt 8 can confirm which database each company reached.
+- **In the tests**, the retailer's database is a second database on the run's temporary Neon branch, not a second project.
 
 ## Known limits
 

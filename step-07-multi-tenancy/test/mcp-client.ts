@@ -1,4 +1,6 @@
-import { exports } from "cloudflare:workers";
+import { createExecutionContext } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
+import worker from "../src/index";
 import { defaultUser } from "./auth-helpers";
 
 // Sends one JSON-RPC request to the Worker's /mcp endpoint, the same way a signed-in client
@@ -52,3 +54,11 @@ export async function callTool(name: string, args: Record<string, unknown>, id =
   return reply.result;
 }
 
+
+// The same, but it runs the Worker's code inside the test, so withEnv can swap a binding for it.
+// callTool goes through the Worker's own entrypoint, which always has the real bindings.
+export async function callToolHere(name: string, args: Record<string, unknown>, token: string): Promise<ToolReply["result"]> {
+  const request = mcpRequest({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, token);
+  const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, createExecutionContext());
+  return ((await readReply(response)) as ToolReply).result;
+}

@@ -1,8 +1,11 @@
 // Applies the numbered SQL files in db/migrations/ to a Postgres database, once each, in order,
 // and records which ones ran in a table called schema_migrations (book lesson 19.6).
 //
-//   npm run db:migrate            your dev branch    (DATABASE_URL from .env.step-07-dev)
-//   npm run db:migrate:step-07    the step-07 branch (DATABASE_URL from .env.step-07)
+// It always goes through EVERY tenant database (scripts/tenant-databases.ts), so a dedicated
+// one can't be left behind on an old version:
+//
+//   npm run db:migrate        the dev copy of every database
+//   npm run db:migrate:all    the live copy of every database
 //
 // A migration that reads or writes business rows must set the company first, like everyone else:
 //   SELECT set_config('app.tenant_id', '<company>', true);   (see 0007_row_level_security.sql)
@@ -14,6 +17,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import pg from "pg";
 import { type AppliedMigration, type MigrationFile, planMigrations } from "./migration-plan.ts";
+import { copyNamed, ownerUrl, TENANT_DATABASES } from "./tenant-databases.ts";
 
 export const MIGRATIONS_DIR = join(import.meta.dirname, "..", "db", "migrations");
 
@@ -83,13 +87,21 @@ export async function applyMigrations(
 
 // Run from the command line (npm run db:migrate), not when another file imports this one.
 if (import.meta.main) {
-  const url = process.env.DATABASE_URL;
-  if (!url || !url.startsWith("postgres")) {
-    console.error("DATABASE_URL is missing. Paste your Neon branch's connection string into the env file this script reads.");
-    process.exit(1);
-  }
   try {
-    await applyMigrations(url);
+    const copy = copyNamed(process.argv[2]);
+    // Every connection string first: a missing file must stop the run before any database changes.
+    const databases = TENANT_DATABASES.map((database) => ({ name: database.name, url: ownerUrl(database, copy) }));
+    const failed: string[] = [];
+    for (const { name, url } of databases) {
+      try {
+        await applyMigrations(url, (line) => console.log(`${name} (${copy}): ${line}`));
+      } catch (error) {
+        // Carry on: one broken database is no reason to leave the others behind.
+        console.error(`${name} (${copy}): ${error instanceof Error ? error.message : error}`);
+        failed.push(name);
+      }
+    }
+    if (failed.length) throw new Error(`NOT up to date: ${failed.join(", ")}. Fix the problem and run this again before you deploy.`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

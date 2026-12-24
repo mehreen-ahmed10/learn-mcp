@@ -10,4 +10,5 @@ export const auth = createAuth({
   baseURL: "http://localhost:8787",
   secret: "only-used-by-the-schema-generator-not-a-real-secret",
   firstCompanyOf: async () => null,
+  onNewCompany: async () => {},
 });

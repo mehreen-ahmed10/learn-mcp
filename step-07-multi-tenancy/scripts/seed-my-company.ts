@@ -1,14 +1,17 @@
 // Copies the demo company's sample sales into your own company, so your signed-in account
 // sees data. Your company's ID is the org_id the who_am_i tool shows.
 //
-//   npm run db:seed -- <your-org-id>            your dev branch    (DATABASE_URL from .env.step-07-dev)
-//   npm run db:seed:step-07 -- <your-org-id>    the step-07 branch (DATABASE_URL from .env.step-07)
+//   npm run db:seed -- <your-org-id> <database>         the dev copy
+//   npm run db:seed:live -- <your-org-id> <database>    the live copy
+//
+// <database> is the one the company is on: shared, or a dedicated one such as retailer.
 //
 // The SQL is in db/seed/copy-demo-company.sql. Safe to run twice: it skips rows that exist.
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import pg from "pg";
+import { copyNamed, databaseNamed, ownerUrl } from "./tenant-databases.ts";
 
 export const SEED_SQL_FILE = join(import.meta.dirname, "..", "db", "seed", "copy-demo-company.sql");
 
@@ -41,19 +44,13 @@ export async function copyDemoCompany(connectionString: string, orgId: string): 
 }
 
 if (import.meta.main) {
-  const url = process.env.DATABASE_URL;
-  const orgId = process.argv[2]?.trim();
-  if (!url?.startsWith("postgres")) {
-    console.error("DATABASE_URL is missing. Paste your Neon branch's connection string into the env file this script reads.");
-    process.exit(1);
-  }
-  if (!orgId) {
-    console.error("Give your company's org_id: npm run db:seed -- <your-org-id>. Ask the who_am_i tool for it.");
-    process.exit(1);
-  }
   try {
-    const counts = await copyDemoCompany(url, orgId);
-    console.log(`Company ${orgId} now has:`, counts);
+    const copy = copyNamed(process.argv[2]);
+    const orgId = process.argv[3]?.trim();
+    if (!orgId) throw new Error("Give your company's org_id: npm run db:seed -- <your-org-id> <database>. Ask the who_am_i tool for it.");
+    const database = databaseNamed(process.argv[4]);
+    const counts = await copyDemoCompany(ownerUrl(database, copy), orgId);
+    console.log(`Company ${orgId} now has, in the ${database.name} database (${copy}):`, counts);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

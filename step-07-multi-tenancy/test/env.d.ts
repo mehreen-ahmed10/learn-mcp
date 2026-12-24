@@ -7,6 +7,8 @@ declare global {
       TEST_MIGRATIONS: D1Migration[];
       /** The owner role on this run's Neon branch. Empty when .env.test isn't set up. */
       TEST_OWNER_URL: string;
+      /** The same role on the retailer's own database. */
+      TEST_RETAILER_OWNER_URL: string;
     }
   }
 }

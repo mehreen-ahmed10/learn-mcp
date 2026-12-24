@@ -20,6 +20,8 @@ export interface AuthSettings {
   secret: string;
   /** Looks up a user's first company, to make it the active one when they sign in. */
   firstCompanyOf: (userId: string) => Promise<string | null>;
+  /** Runs once for every company created, however it was created. */
+  onNewCompany: (orgId: string) => Promise<void>;
 }
 
 // The scopes an app may ask for. These are the standard sign-in scopes; this step's tools
@@ -118,7 +120,12 @@ export function createAuth(settings: AuthSettings) {
 
       // Companies (tenants), members and roles. The creator of a company is its admin;
       // people added later default to member.
-      organization({ creatorRole: "admin" }),
+      organization({
+        creatorRole: "admin",
+        organizationHooks: {
+          afterCreateOrganization: ({ organization: company }) => settings.onNewCompany(company.id),
+        },
+      }),
     ],
 
     databaseHooks: {

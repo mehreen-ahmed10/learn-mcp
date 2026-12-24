@@ -35,7 +35,7 @@ async function waysAround(db: OwnerDb, role: string): Promise<string[]> {
 
 describe.skipIf(!env.TEST_OWNER_URL)("the connector role", () => {
   it("is the role the server's own connection uses", async () => {
-    const { rows } = await withDb((db) => db.query<{ role: string }>("SELECT current_user::text AS role"));
+    const { rows } = await withDb(env.HYPERDRIVE, (db) => db.query<{ role: string }>("SELECT current_user::text AS role"));
     expect(rows[0]?.role).toBe("stockroom_connector");
   });
 
