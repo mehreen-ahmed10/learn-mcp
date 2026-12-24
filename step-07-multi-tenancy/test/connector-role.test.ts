@@ -8,7 +8,7 @@ import copyDemoCompanySql from "../db/seed/copy-demo-company.sql?raw";
 // The role the Worker connects as (migration 0005): it may touch business rows, and nothing
 // else. If someone widens it, or recreates it in the Neon console, a test here fails.
 
-const BUSINESS_TABLES = ["categories", "customers", "order_items", "orders", "products"];
+const BUSINESS_TABLES = ["categories", "company_settings", "customers", "order_items", "orders", "products"];
 const NOT_ALLOWED = "42501"; // Postgres: insufficient_privilege
 
 /** Runs one statement as the connector, for a company of its own, and undoes it. */

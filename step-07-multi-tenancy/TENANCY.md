@@ -112,7 +112,7 @@ Later steps carry the same context outside the request: `tenantObjectName(ctx)` 
 | --- | --- | --- |
 | 3 | The tenant module, the context in every handler, the key and name helpers, the envelope, company in the cursor, and the log gaps | Done 2026-12-24 |
 | 4 | The `tenants` table, the router, the dedicated database, and migrations across every database | Done 2026-12-24 |
-| 5 | Company settings with the KV cache, members, invitations and the company picker | To do |
+| 5 | Company settings with the KV cache, members, invitations and the company picker | Done 2026-12-24 |
 | 6 (optional) | Single sign-on for one company | To do |
 | 7 | The cross-tenant tests, with the results recorded below | To do |
 | 8 | Deploy, and confirm which database each company reached | To do |
@@ -134,8 +134,19 @@ Later steps carry the same context outside the request: `tenantObjectName(ctx)` 
 - **Log lines name the binding**, so prompt 8 can confirm which database each company reached.
 - **In the tests**, the retailer's database is a second database on the run's temporary Neon branch, not a second project.
 
+### Decided while building prompt 5
+
+- **Settings have no default.** Until an admin saves the currency, the financial year's first month and the large-sale amount, the tools say "not set" rather than guess.
+- **Neon holds the settings and KV holds a copy**, under `org:<orgId>:settings`. An update clears the copy. If KV is down, the server reads Neon.
+- **People are named by email in the tools**, never by a user ID. An email with no account and one that belongs to another company get the same answer.
+- **Removing someone also cancels** the invitations sent to them and by them, and deletes their apps' approvals and refresh tokens for that company. The company's only admin can't be removed.
+- **The company is picked on every connection** by anyone in two or more, and the approval page names it. No tool can switch it.
+
 ## Known limits
 
+- **The server sends no email, so it can't verify an address.** An invitation is accepted only by a signed-in person whose *verified* email is the invited one. With email and password sign-in, nobody becomes verified by themselves, so two things are done by hand: the admin sends the invitation link, and the operator runs `npm run user:verify` after checking with the person that the account is theirs. A real product would send a verification email, or use the company's single sign-on (prompt 6).
+- **Cached settings can be out of date for a few minutes.** Clearing KV takes up to about a minute to reach every location, and a read that overlaps an update can store the old copy again. Each copy expires after 5 minutes. Roles and membership are never cached.
+- **Two admins who remove each other at the same moment** could leave a company with no admin, because the check and the removal are two steps. The operator would have to fix it.
 - **Row-level security trusts the company we set.** It can't notice code that sets the wrong one. So the company is set in one place only (`src/tenant.ts`), and only from the verified token.
 - **Restore on the free plan** goes back at most 6 hours, for the shared and the dedicated database alike.
 - **Compliance certificates.** Neon lists SOC 2, ISO, GDPR and HIPAA under its Scale plan, not Free or Launch. A separate database alone doesn't make a customer compliant.

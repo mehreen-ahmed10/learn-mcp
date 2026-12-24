@@ -9,7 +9,8 @@ import { asOwner } from "./owner-db";
 //   SO-10002  20 March  5 pads at 120                   600
 //   SO-10003  2 April   20 pens at 50                 1,000
 export const ZEBRA_TOTALS = { orders: 3, revenue: 2300 };
-export const ZEBRA_ROWS = { categories: 1, products: 2, customers: 4, orders: 3, order_items: 4 };
+export const ZEBRA_ROWS = { categories: 1, products: 2, customers: 4, orders: 3, order_items: 4, company_settings: 1 };
+export const ZEBRA_SETTINGS = { currency: "PKR", fiscal_year_start_month: 7, sales_threshold: 900 };
 
 export async function loadZebra(orgId: string, url?: string): Promise<void> {
   await asOwner(async (db) => {
@@ -23,6 +24,7 @@ export async function loadZebra(orgId: string, url?: string): Promise<void> {
     await run("INSERT INTO orders (org_id, order_id, customer_id, order_date) VALUES ($1, 'SO-10001', 1, '2026-03-05'), ($1, 'SO-10002', 2, '2026-03-20'), ($1, 'SO-10003', 1, '2026-04-02')");
     await run(`INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price) VALUES
       ($1, 'SO-10001', 1, 10, 50), ($1, 'SO-10001', 2, 2, 100), ($1, 'SO-10002', 2, 5, 120), ($1, 'SO-10003', 1, 20, 50)`);
+    await run("INSERT INTO company_settings (org_id, currency, fiscal_year_start_month, sales_threshold) VALUES ($1, 'PKR', 7, 900)");
     await db.query("COMMIT");
   }, url);
 }
@@ -42,9 +44,10 @@ export type Call = (tool: string, args: Record<string, unknown>) => Promise<Answ
 const QUESTIONS = ["monthly_revenue", "top_products", "best_customers", "revenue_by_category", "revenue_by_city", "average_order_value", "repeat_customers", "inactive_customers", "slow_products", "price_changes"];
 const COMPARISONS = ["customer_count", "customer_cities", "customer_emails", "total_revenue", "revenue_by_category"];
 
-/** Every sales tool, called in every way that runs a different query. A new tool or question needs a line here. */
+/** Every tool that reads or writes business rows (update_company_settings is in company-tools.test.ts), called in every way that runs a different query. A new tool or question needs a line here. */
 export const SALES_CALLS: Record<string, Record<string, unknown>[]> = {
   describe_schema: [{}],
+  get_company_settings: [{}],
   answer_business_question: QUESTIONS.flatMap((question) => [{ question, limit: 50 }, { question, from: "2026-03-01", to: "2026-03-31", limit: 50 }]),
   compare_designs: COMPARISONS.map((question) => ({ question })),
   list_orders: [{ limit: 50 }, { limit: 1 }, { from: "2026-03-10", to: "2026-04-30" }, { customer: "quill" }, { product: "pad" }, { customer: "indus" }, { product: "oil" }],

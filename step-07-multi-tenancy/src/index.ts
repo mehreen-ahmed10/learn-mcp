@@ -3,7 +3,7 @@ import { createMcpHandler } from "agents/mcp/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createAuth } from "./auth/auth";
-import { consentPage, signInPage } from "./auth/pages";
+import { acceptInvitationPage, chooseCompanyPage, consentPage, signInPage } from "./auth/pages";
 import { resolveTenant, withTenant } from "./tenant";
 import { registerTools } from "./tools";
 
@@ -15,7 +15,7 @@ const handler = createMcpHandler(() => {
   // Account tools read the sign-in database (D1); sales tools read Neon through src/db.ts.
   // The notes tools, note:// resources and summarize_notes prompt of steps 2 to 4 are gone:
   // this server now answers from sales data.
-  registerTools(server, env.AUTH_DB);
+  registerTools(server, env.AUTH_DB, { adapter: async () => (await auth.$context).adapter, baseURL: env.BETTER_AUTH_URL });
   return server;
 });
 
@@ -28,13 +28,11 @@ const auth = createAuth({
   onNewCompany: async (orgId) => {
     await env.AUTH_DB.prepare("INSERT INTO tenants (org_id, tier, database_binding) VALUES (?, 'shared', 'HYPERDRIVE')").bind(orgId).run();
   },
-  firstCompanyOf: async (userId) => {
-    const row = await env.AUTH_DB.prepare(
-      "SELECT organizationId FROM member WHERE userId = ? ORDER BY createdAt LIMIT 1",
-    )
+  companiesOf: async (userId) => {
+    const { results } = await env.AUTH_DB.prepare("SELECT organizationId FROM member WHERE userId = ? ORDER BY createdAt, id")
       .bind(userId)
-      .first<{ organizationId: string }>();
-    return row?.organizationId ?? null;
+      .all<{ organizationId: string }>();
+    return results.map((row) => row.organizationId);
   },
 });
 
@@ -52,6 +50,9 @@ export default {
     // The pages a person sees while connecting the server to an AI app.
     if (request.method === "GET" && pathname === "/sign-in") return signInPage();
     if (request.method === "GET" && pathname === "/consent") return consentPage();
+    if (request.method === "GET" && pathname === "/choose-company") return chooseCompanyPage();
+    // The page an invitation link opens (invite_member in src/member-tools.ts).
+    if (request.method === "GET" && pathname === "/accept-invitation") return acceptInvitationPage();
 
     // The MCP endpoint: only with a valid token (see protectedMcp below).
     if (pathname === "/mcp") return protectedMcp(request);

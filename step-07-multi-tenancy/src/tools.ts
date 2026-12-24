@@ -1,19 +1,22 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { addTool } from "./add-tool";
+import { registerCompanyTools } from "./company-tools";
 import { registerCreateOrder } from "./create-order";
+import { registerMemberTools, type MemberToolsOptions } from "./member-tools";
 import { registerOrderTools } from "./order-tools";
 import { registerSalesTools } from "./sales-tools";
-import { toRole, type TenantContext } from "./tenant";
-import { logFailure, toolError } from "./tool-helpers";
+import { toRole } from "./tenant";
+import { adminsOnly, safely } from "./tool-helpers";
 
 // Tool names, descriptions and schemas are prompts: the model reads them to decide
 // which tool to call and what to send, so they say plainly what each tool does, when to
 // use it, and which sibling tool to use instead.
 //
 // This file holds the account tools (who_am_i, list_company_members), which read the
-// sign-in database (D1). The sales tools, which read Neon, are in
-// sales-tools.ts, order-tools.ts and create-order.ts.
+// sign-in database (D1). member-tools.ts invites and removes people, company-tools.ts has the
+// company's settings, and the sales tools, which read Neon, are in sales-tools.ts,
+// order-tools.ts and create-order.ts.
 
 // A company in this step has a handful of people; this cap keeps the reply small if not.
 const MAX_MEMBERS = 100;
@@ -37,23 +40,9 @@ const whoAmIOutput = z.object({
   role: z.enum(["admin", "member"]).describe("The user's current role in that company."),
 });
 
-// Runs a tool's work and turns an unexpected failure (D1 down, rate limited)
-// into a recoverable error instead of an exception. The details go to the Worker's logs,
-// not to the model: internal error text is no help to it and can leak how the server works.
-export async function safely<T>(tool: string, tenant: TenantContext, work: () => Promise<T>): Promise<T | ReturnType<typeof toolError>> {
-  try {
-    return await work();
-  } catch (error) {
-    logFailure(tool, tenant, error);
-    return toolError(
-      `${tool} couldn't reach the sign-in database just now, so nothing was changed. Try again in a moment; if it keeps failing, tell the user the sign-in service is having trouble.`,
-    );
-  }
-}
-
-// authDb is the sign-in database (D1), used only by list_company_members to read the
-// company's member list. Sales data is in Neon.
-export function registerTools(server: McpServer, authDb: D1Database): void {
+// authDb is the sign-in database (D1): people, companies and who is in which. Sales data and
+// company settings are in Neon.
+export function registerTools(server: McpServer, authDb: D1Database, members: MemberToolsOptions): void {
   // Shows the identity the server worked out from the token, so you can check sign-in
   // end to end from Claude or ChatGPT. It takes no input: the caller can't claim to be
   // anyone else.
@@ -89,11 +78,8 @@ export function registerTools(server: McpServer, authDb: D1Database): void {
     },
     async (_input, tenant) => {
       // The role was looked up in the database for this very request (src/tenant.ts).
-      if (tenant.role !== "admin") {
-        return toolError(
-          "Forbidden (403): only company admins can list the company's members, and you are a member. Nothing was shown. If you need the member list, ask an admin of your company.",
-        );
-      }
+      const refused = adminsOnly(tenant, "list the company's members", "Nothing was shown.");
+      if (refused) return refused;
       return safely("list_company_members", tenant, async () => {
         // Only this company's members. D1 has no row-level security, so this WHERE is the only guard.
         const { results } = await authDb
@@ -122,6 +108,8 @@ export function registerTools(server: McpServer, authDb: D1Database): void {
     },
   );
 
+  registerMemberTools(server, members);
+  registerCompanyTools(server, authDb);
   registerSalesTools(server);
   registerOrderTools(server);
   registerCreateOrder(server);

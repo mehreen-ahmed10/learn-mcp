@@ -28,6 +28,11 @@ export default defineConfig(({ mode }) => ({
 			// Signs cookies and OAuth state. Set it with `cf workers secrets update`, run by
 			// you in your own terminal, and in .dev.vars for local work. Never commit it.
 			BETTER_AUTH_SECRET: bindings.secret(),
+			// Copies of each company's settings, so they aren't read from Neon on every call. The key
+			// starts with the company (tenantKey in src/tenant.ts). The id of learn-mcp-step-07-cache.
+			COMPANY_CACHE: bindings.kv({
+				id: "c31d1bc972c34a2b809d6ace7214b7da",
+			}),
 			// The business database, reached through Hyperdrive: a pool of open connections to the
 			// step-07 Neon branch, as the stockroom_connector role. The password is stored in the
 			// Hyperdrive config at Cloudflare, so this Worker holds no connection string. Its query

@@ -18,8 +18,8 @@ export interface AuthSettings {
   baseURL: string;
   /** Signs cookies and the OAuth state. A secret, never committed. */
   secret: string;
-  /** Looks up a user's first company, to make it the active one when they sign in. */
-  firstCompanyOf: (userId: string) => Promise<string | null>;
+  /** The IDs of the companies a user is in now, the one they joined first at the start. */
+  companiesOf: (userId: string) => Promise<string[]>;
   /** Runs once for every company created, however it was created. */
   onNewCompany: (orgId: string) => Promise<void>;
 }
@@ -83,25 +83,27 @@ export function createAuth(settings: AuthSettings) {
         allowUnauthenticatedClientRegistration: true,
         clientRegistrationDefaultScopes: SCOPES,
 
-        // Which company is this connection for? After sign-in, Better Auth asks for a
-        // "reference" for the consent. We use the company that is active in the
-        // session, so the consent, and every token from it, belongs to that company.
+        // Which company is this connection for? Someone in several companies picks one on
+        // /choose-company, every time they connect. The page makes it the session's active
+        // company. Better Auth then asks for a "reference" for the consent: we give it that
+        // company, so the consent, and every token from it, belongs to that company only.
         postLogin: {
-          // Only used if shouldRedirect says yes, which it never does in this step:
-          // every user has a company (their personal one) from their first sign-in.
-          page: "/sign-in",
-          shouldRedirect: () => false,
+          page: "/choose-company",
+          shouldRedirect: async ({ session, user, isContinuation }) => {
+            const companies = await settings.companiesOf(user.id);
+            if (companies.length < 2) return false; // nothing to choose
+            // isContinuation means the page has answered. Still check that a company of theirs
+            // is active, because the page's word is only a claim from a browser.
+            return !isContinuation || !companies.includes(String(session.activeOrganizationId));
+          },
           consentReferenceId: async ({ session, user }) => {
-            // Right after a sign-up the session can still be empty here: Better Auth
-            // creates the personal company just after the sign-up's session. So fall
-            // back to the user's first company.
-            const active = session.activeOrganizationId;
-            const orgId =
-              typeof active === "string" && active !== "" ? active : await settings.firstCompanyOf(user.id);
-            if (!orgId) {
-              throw new Error("This account has no company yet, so it can't connect.");
-            }
-            return orgId;
+            const companies = await settings.companiesOf(user.id);
+            const active = companies.find((id) => id === session.activeOrganizationId);
+            if (active) return active;
+            // Right after a sign-up the session has no active company yet: Better Auth creates
+            // the personal company just after the session. With one company, that's the one.
+            if (companies.length === 1) return companies[0]!;
+            throw new Error("No company is chosen for this connection. Connect again.");
           },
         },
 
@@ -122,6 +124,10 @@ export function createAuth(settings: AuthSettings) {
       // people added later default to member.
       organization({
         creatorRole: "admin",
+        // An invitation link alone proves nothing: it may have been forwarded. The person must be
+        // signed in with the invited address, and that address must be verified. This server
+        // sends no email, so only the operator can verify one (npm run user:verify).
+        requireEmailVerificationOnInvitation: true,
         organizationHooks: {
           afterCreateOrganization: ({ organization: company }) => settings.onNewCompany(company.id),
         },
@@ -147,11 +153,11 @@ export function createAuth(settings: AuthSettings) {
       },
       session: {
         create: {
-          // Every sign-in: make the user's first company the active one, so the OAuth
-          // flow above knows which company the connection is for.
+          // Every sign-in starts in the user's first company. Someone with several picks one
+          // on /choose-company before an app is connected.
           before: async (session) => {
-            const orgId = await settings.firstCompanyOf(session.userId);
-            return { data: { ...session, activeOrganizationId: orgId } };
+            const [first = null] = await settings.companiesOf(session.userId);
+            return { data: { ...session, activeOrganizationId: first } };
           },
         },
       },
@@ -162,3 +168,5 @@ export function createAuth(settings: AuthSettings) {
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+/** Better Auth's own way to read and write its tables. */
+export type AuthAdapter = Awaited<Auth["$context"]>["adapter"];

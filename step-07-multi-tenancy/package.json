@@ -14,7 +14,8 @@
     "db:connector-password:live": "node scripts/set-connector-password.ts live",
     "db:seed": "node scripts/seed-my-company.ts dev",
     "db:seed:live": "node scripts/seed-my-company.ts live",
-    "tenant:move": "node scripts/move-tenant.ts"
+    "tenant:move": "node scripts/move-tenant.ts",
+    "user:verify": "node scripts/verify-email.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.31",

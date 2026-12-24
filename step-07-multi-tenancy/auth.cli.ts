@@ -9,6 +9,6 @@ export const auth = createAuth({
   database: new DatabaseSync(":memory:"),
   baseURL: "http://localhost:8787",
   secret: "only-used-by-the-schema-generator-not-a-real-secret",
-  firstCompanyOf: async () => null,
+  companiesOf: async () => [],
   onNewCompany: async () => {},
 });

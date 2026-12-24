@@ -13,8 +13,8 @@ export interface Connection {
   orgId: string;
 }
 
-// A tiny cookie jar, because Better Auth keeps the signed-in session in a cookie.
-class Browser {
+// A tiny browser with a cookie jar, because Better Auth keeps the signed-in session in a cookie.
+export class Browser {
   private cookies = new Map<string, string>();
 
   async fetch(path: string, init: RequestInit = {}): Promise<Response> {
@@ -62,11 +62,21 @@ async function pkce(): Promise<{ verifier: string; challenge: string }> {
   return { verifier, challenge: toBase64Url(new Uint8Array(digest)) };
 }
 
-export async function signUpAndConnect(name: string): Promise<Connection> {
+/** Creates an account, and returns the browser that is signed in to it. */
+export async function signUp(name: string): Promise<{ browser: Browser; email: string }> {
   const browser = new Browser();
   const email = `${name.toLowerCase().replace(/\W+/g, ".")}.${crypto.randomUUID().slice(0, 8)}@example.com`;
   await browser.postJson("/api/auth/sign-up/email", { name, email, password: "a-long-test-password" });
+  return { browser, email };
+}
 
+export const signUpAndConnect = async (name: string): Promise<Connection> => connect((await signUp(name)).browser);
+
+/**
+ * Connects an app for whoever is signed in. Someone in several companies is sent to
+ * /choose-company; pick says which company they press there. Without it, meeting that page is an error.
+ */
+export async function connect(browser: Browser, pick?: string): Promise<Connection> {
   // The app registers itself (Dynamic Client Registration, our fallback).
   const client = await browser.postJson("/api/auth/oauth2/register", {
     client_name: "Test app",
@@ -92,12 +102,21 @@ export async function signUpAndConnect(name: string): Promise<Connection> {
   const authorizeResponse = await browser.fetch(`/api/auth/oauth2/authorize?${authorize}`, {
     headers: { Accept: "application/json" },
   });
-  const consentUrl = new URL(
+  let nextUrl = new URL(
     authorizeResponse.headers.get("Location") ?? String(((await authorizeResponse.json()) as { url: string }).url),
     BASE,
   );
 
-  const consent = await browser.postJson("/api/auth/oauth2/consent", { accept: true, oauth_query: signedQuery(consentUrl) });
+  if (nextUrl.pathname === "/choose-company") {
+    if (!pick) throw new Error("Sent to /choose-company, but the test didn't say which company to pick.");
+    // The same two calls as the page (src/auth/pages.ts).
+    await browser.postJson("/api/auth/organization/set-active", { organizationId: pick });
+    const next = await browser.postJson("/api/auth/oauth2/continue", { postLogin: true, oauth_query: signedQuery(nextUrl) });
+    nextUrl = new URL(String(next.url), BASE);
+  } else if (pick) throw new Error(`Expected /choose-company, got ${nextUrl.pathname}`);
+  if (nextUrl.pathname !== "/consent") throw new Error(`Expected /consent, got ${nextUrl.pathname}`);
+
+  const consent = await browser.postJson("/api/auth/oauth2/consent", { accept: true, oauth_query: signedQuery(nextUrl) });
   const code = new URL(String(consent.url)).searchParams.get("code");
   if (!code) throw new Error(`No code after consent: ${JSON.stringify(consent)}`);
 

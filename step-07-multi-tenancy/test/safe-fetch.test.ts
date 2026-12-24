@@ -89,7 +89,7 @@ describe("the CIMD fetcher's other limits", () => {
 });
 
 describe("the auth secret", () => {
-  const base = { database: undefined, baseURL: "http://localhost:8787", firstCompanyOf: async () => null, onNewCompany: async () => {} };
+  const base = { database: undefined, baseURL: "http://localhost:8787", companiesOf: async () => [], onNewCompany: async () => {} };
   for (const [label, secret] of [
     ["missing", ""],
     ["the .dev.vars.example placeholder", "replace-with-a-random-32-byte-secret"],

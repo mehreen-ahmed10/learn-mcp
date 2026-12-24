@@ -5,7 +5,7 @@ import { asCompany, attempt } from "./company-db";
 import { callMcp, callTool } from "./mcp-client";
 import { asOwner } from "./owner-db";
 import { seedCompany } from "./sales-helpers";
-import { answersOf, demoNames, loadZebra, SALES_CALLS, ZEBRA_ROWS, ZEBRA_TOTALS } from "./zebra";
+import { answersOf, demoNames, loadZebra, SALES_CALLS, ZEBRA_ROWS, ZEBRA_SETTINGS, ZEBRA_TOTALS } from "./zebra";
 
 // THE DATA MATRIX (book lesson 19.12). Acting as one company, Zebra, it tries every business
 // table and every tool, and must find everything of Zebra's and nothing of anyone else's.
@@ -13,6 +13,9 @@ import { answersOf, demoNames, loadZebra, SALES_CALLS, ZEBRA_ROWS, ZEBRA_TOTALS 
 //
 // It finds the tables in the database and the tools on the server, not in a list written
 // here, so a table or tool added later fails until it is covered.
+
+// These have a test of their own for two companies: test/company-tools.test.ts, or below.
+const COMPANY_TOOLS = ["who_am_i", "list_company_members", "list_my_companies", "update_company_settings", "invite_member", "remove_member"];
 
 const REFUSED = "42501"; // Postgres: "new row violates row-level security policy"
 const POLICY = "(org_id = current_setting('app.tenant_id'::text, true))";
@@ -96,7 +99,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("data matrix", () => {
   describe("every tool", () => {
     it("is covered here", async () => {
       const reply = (await callMcp(1, "tools/list", {}, zebra.token)) as { result: { tools: { name: string }[] } };
-      expect(reply.result.tools.map((t) => t.name).sort()).toEqual([...Object.keys(SALES_CALLS), "list_company_members", "who_am_i"].sort());
+      expect(reply.result.tools.map((t) => t.name).sort()).toEqual([...Object.keys(SALES_CALLS), ...COMPANY_TOOLS].sort());
     });
 
     it("the account tools show Zebra's own user, company and members only", async () => {
@@ -115,8 +118,10 @@ describe.skipIf(!env.TEST_OWNER_URL)("data matrix", () => {
       };
       const data = (label: string) => answer(label).structuredContent as Record<string, any>; // any: each tool's answer has its own shape
 
+      const { company_settings: _notSales, ...SALES_ROWS } = ZEBRA_ROWS; // describe_schema covers the sales tables only
       // Everything of its own. These numbers were added up by hand (test/zebra.ts).
-      expect(Object.fromEntries(data("describe_schema {}").tables.map((t: { name: string; rowsInYourCompany: number }) => [t.name, t.rowsInYourCompany]))).toEqual(ZEBRA_ROWS);
+      expect(Object.fromEntries(data("describe_schema {}").tables.map((t: { name: string; rowsInYourCompany: number }) => [t.name, t.rowsInYourCompany]))).toEqual(SALES_ROWS);
+      expect(data("get_company_settings {}").settings).toEqual(ZEBRA_SETTINGS);
       expect(data('answer_business_question {"question":"average_order_value","limit":50}').rows[0]).toMatchObject(ZEBRA_TOTALS);
       for (const [label, { isError, structuredContent }] of answers) {
         if (!label.startsWith("answer_business_question")) continue;
