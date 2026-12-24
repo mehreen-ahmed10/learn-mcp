@@ -1,7 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { addTool } from "./add-tool";
 import { BUSINESS_QUESTIONS } from "./sales-queries";
-import { forTenant } from "./tenant";
+import { forTenant, tenantObjectName, type TenantContext } from "./tenant";
 import { isoDate, safelyQuery, toolError, wrongWayRound } from "./tool-helpers";
 
 // Tools a company's staff use every day: page through orders, and total up sales.
@@ -48,11 +49,13 @@ const listOrdersOutput = z.object({
 type OrderRow = z.infer<typeof listOrdersOutput>["orders"][number];
 type Filters = Pick<z.infer<typeof listOrdersInput>, "from" | "to" | "customer" | "product">;
 
-// A cursor is a bookmark: the last order shown, plus the filters it belongs to. The next page
-// starts after that order, so an order added meanwhile can't push rows onto a second page, as
-// it would with "skip 20 rows". It is not a secret and proves nothing about the caller: the
+// A cursor is a bookmark: the last order shown, plus the person, company and filters it belongs
+// to. The next page starts after that order, so an order added meanwhile can't push rows onto a
+// second page, as it would with "skip 20 rows". Someone else's cursor is refused, even inside one
+// company (book lesson 18.12). But it is not a secret and proves nothing about the caller: the
 // company always comes from the token, so an edited cursor only moves inside the caller's own orders.
 const cursorSchema = z.object({
+  owner: z.string(),
   date: z.iso.date(),
   orderId: z.string().min(1).max(200),
   filters: z.array(z.string().nullable()).length(4),
@@ -60,8 +63,8 @@ const cursorSchema = z.object({
 
 const filterList = (f: Filters) => [f.from ?? null, f.to ?? null, f.customer ?? null, f.product ?? null];
 
-function encodeCursor(last: OrderRow, filters: Filters): string {
-  const json = JSON.stringify({ date: last.date, orderId: last.orderId, filters: filterList(filters) });
+function encodeCursor(tenant: TenantContext, last: OrderRow, filters: Filters): string {
+  const json = JSON.stringify({ owner: tenantObjectName(tenant), date: last.date, orderId: last.orderId, filters: filterList(filters) });
   return Buffer.from(json, "utf8").toString("base64url");
 }
 
@@ -152,7 +155,8 @@ type Summary = z.infer<typeof summaryOutput>;
 // ---------- registration ----------
 
 export function registerOrderTools(server: McpServer): void {
-  server.registerTool(
+  addTool(
+    server,
     "list_orders",
     {
       title: "List orders",
@@ -162,24 +166,27 @@ export function registerOrderTools(server: McpServer): void {
       outputSchema: listOrdersOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ limit, cursor, ...filters }, ctx) => {
+    async ({ limit, cursor, ...filters }, tenant) => {
       if (filters.from && filters.to && filters.from > filters.to) return wrongWayRound(filters.from, filters.to);
 
       const after = cursor === undefined ? null : decodeCursor(cursor);
       if (cursor !== undefined && !after) {
         return toolError("That cursor isn't valid. Send nextCursor exactly as the last page gave it, or leave cursor out to start from the first page.");
       }
+      if (after && after.owner !== tenantObjectName(tenant)) {
+        return toolError("That cursor was made for another person or company. Leave cursor out to start from the first page.");
+      }
       if (after && JSON.stringify(after.filters) !== JSON.stringify(filterList(filters))) {
         return toolError("That cursor belongs to a list with different filters. Send the same from, to, customer and product as the page before, or leave cursor out to start a new list.");
       }
 
-      return safelyQuery("list_orders", ctx, async () => {
+      return safelyQuery("list_orders", tenant, async () => {
         // One more than the page: if it comes back, there is a next page.
         const values = [...filterList(filters), after?.date ?? null, after?.orderId ?? null, limit + 1];
-        const { rows } = await forTenant(ctx, (db, orgId) => db.query<OrderRow>(LIST_ORDERS_SQL, [orgId, ...values]));
+        const { rows } = await forTenant(tenant, (db, orgId) => db.query<OrderRow>(LIST_ORDERS_SQL, [orgId, ...values]));
         const orders = rows.slice(0, limit);
         const last = orders.at(-1);
-        const nextCursor = rows.length > limit && last ? encodeCursor(last, filters) : null;
+        const nextCursor = rows.length > limit && last ? encodeCursor(tenant, last, filters) : null;
 
         const lines = orders.map((o) => `- ${o.orderId}, ${o.date}, ${o.customer}: ${o.items.join(", ")}. Total ${PKR.format(o.total)}`);
         const text = orders.length
@@ -192,7 +199,8 @@ export function registerOrderTools(server: McpServer): void {
     },
   );
 
-  server.registerTool(
+  addTool(
+    server,
     "get_sales_summary",
     {
       title: "Summarize sales",
@@ -202,12 +210,12 @@ export function registerOrderTools(server: McpServer): void {
       outputSchema: summaryOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ group_by, from, to, limit }, ctx) => {
+    async ({ group_by, from, to, limit }, tenant) => {
       if (from && to && from > to) return wrongWayRound(from, to);
 
-      return safelyQuery("get_sales_summary", ctx, async () => {
+      return safelyQuery("get_sales_summary", tenant, async () => {
         const { question, label } = GROUPINGS[group_by];
-        const { all, grouped } = await forTenant(ctx, async (db, orgId) => ({
+        const { all, grouped } = await forTenant(tenant, async (db, orgId) => ({
           all: (await db.query<{ orders: number; revenue: number; average_order_value: number }>(BUSINESS_QUESTIONS.average_order_value.sql, [orgId, from ?? null, to ?? null, 1])).rows[0],
           grouped: (await db.query<Record<string, string | number>>(BUSINESS_QUESTIONS[question].sql, [orgId, from ?? null, to ?? null, limit + 1])).rows,
         }));

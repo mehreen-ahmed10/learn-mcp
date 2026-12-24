@@ -64,7 +64,11 @@ export const SALES_CALLS: Record<string, Record<string, unknown>[]> = {
  */
 export async function answersOf(who: Connection, call: Call): Promise<[label: string, answer: Answer][]> {
   const ask = async (tool: string, args: Record<string, unknown>): Promise<[string, Answer]> => {
-    const answer = JSON.stringify(await call(tool, args)).replaceAll(who.orgId, "<company>").replaceAll(who.userId, "<user>");
+    const reply = await call(tool, args);
+    // A page cursor holds the caller's IDs in base64. Decode it, so they become labels too.
+    const cursor = reply.structuredContent?.nextCursor;
+    const readable = (json: string) => (typeof cursor === "string" ? json.replaceAll(cursor, Buffer.from(cursor, "base64url").toString("utf8").replaceAll('"', "'")) : json);
+    const answer = readable(JSON.stringify(reply)).replaceAll(who.orgId, "<company>").replaceAll(who.userId, "<user>");
     return [`${tool} ${JSON.stringify(args)}`, JSON.parse(answer) as Answer];
   };
   const { create_order, ...reads } = SALES_CALLS;

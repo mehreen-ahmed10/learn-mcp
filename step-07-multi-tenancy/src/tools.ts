@@ -1,10 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { identityFrom, toRole } from "./auth/identity";
-import { failureKind } from "./db";
+import { addTool } from "./add-tool";
 import { registerCreateOrder } from "./create-order";
 import { registerOrderTools } from "./order-tools";
 import { registerSalesTools } from "./sales-tools";
+import { toRole, type TenantContext } from "./tenant";
+import { logFailure, toolError } from "./tool-helpers";
 
 // Tool names, descriptions and schemas are prompts: the model reads them to decide
 // which tool to call and what to send, so they say plainly what each tool does, when to
@@ -36,20 +37,14 @@ const whoAmIOutput = z.object({
   role: z.enum(["admin", "member"]).describe("The user's current role in that company."),
 });
 
-// A tool error the model can read and act on. isError tells the model the call failed,
-// and the text says what went wrong and what to do next.
-function toolError(text: string) {
-  return { isError: true, content: [{ type: "text" as const, text }] };
-}
-
 // Runs a tool's work and turns an unexpected failure (D1 down, rate limited)
 // into a recoverable error instead of an exception. The details go to the Worker's logs,
 // not to the model: internal error text is no help to it and can leak how the server works.
-export async function safely<T>(tool: string, work: () => Promise<T>): Promise<T | ReturnType<typeof toolError>> {
+export async function safely<T>(tool: string, tenant: TenantContext, work: () => Promise<T>): Promise<T | ReturnType<typeof toolError>> {
   try {
     return await work();
   } catch (error) {
-    console.error(JSON.stringify({ event: "tool_failed", tool, failure: failureKind(error) }));
+    logFailure(tool, tenant, error);
     return toolError(
       `${tool} couldn't reach the sign-in database just now, so nothing was changed. Try again in a moment; if it keeps failing, tell the user the sign-in service is having trouble.`,
     );
@@ -62,7 +57,8 @@ export function registerTools(server: McpServer, authDb: D1Database): void {
   // Shows the identity the server worked out from the token, so you can check sign-in
   // end to end from Claude or ChatGPT. It takes no input: the caller can't claim to be
   // anyone else.
-  server.registerTool(
+  addTool(
+    server,
     "who_am_i",
     {
       title: "Who am I",
@@ -72,8 +68,7 @@ export function registerTools(server: McpServer, authDb: D1Database): void {
       outputSchema: whoAmIOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (_input, ctx) => {
-      const { userId, orgId, role } = identityFrom(ctx);
+    async (_input, { userId, orgId, role }) => {
       return {
         content: [{ type: "text" as const, text: `You are user ${userId}, signed in to company ${orgId} as ${role}.` }],
         structuredContent: { userId, orgId, role },
@@ -81,8 +76,8 @@ export function registerTools(server: McpServer, authDb: D1Database): void {
     },
   );
 
-
-  server.registerTool(
+  addTool(
+    server,
     "list_company_members",
     {
       title: "List company members (admins only)",
@@ -92,16 +87,15 @@ export function registerTools(server: McpServer, authDb: D1Database): void {
       outputSchema: companyMembersOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (_input, ctx) => {
-      const { orgId, role } = identityFrom(ctx);
-      // The role was looked up in the database for this very request (src/index.ts).
-      if (role !== "admin") {
+    async (_input, tenant) => {
+      // The role was looked up in the database for this very request (src/tenant.ts).
+      if (tenant.role !== "admin") {
         return toolError(
           "Forbidden (403): only company admins can list the company's members, and you are a member. Nothing was shown. If you need the member list, ask an admin of your company.",
         );
       }
-      return safely("list_company_members", async () => {
-        // Only this company's members: the company ID comes from the verified token.
+      return safely("list_company_members", tenant, async () => {
+        // Only this company's members. D1 has no row-level security, so this WHERE is the only guard.
         const { results } = await authDb
           .prepare(
             `SELECT u.name AS name, u.email AS email, m.role AS role, m.createdAt AS joinedAt
@@ -110,7 +104,7 @@ export function registerTools(server: McpServer, authDb: D1Database): void {
              ORDER BY m.createdAt
              LIMIT ?`,
           )
-          .bind(orgId, MAX_MEMBERS)
+          .bind(tenant.orgId, MAX_MEMBERS)
           .all<{ name: string; email: string; role: string; joinedAt: string | number }>();
         const members = results.map((row) => ({
           name: row.name,

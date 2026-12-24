@@ -81,8 +81,8 @@ describe.skipIf(!env.TEST_OWNER_URL)("create_order", () => {
       const message = await refused({ customer: "Indus Traders", items: [OIL] }, who);
       expect(message).toContain("The order was not saved");
       expect(message).not.toContain("secret detail");
-      // The log says which company, which tool and Postgres's code for the failure, and nothing else.
-      expect(log.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([{ event: "tool_failed", org: `org:${who.orgId}`, tool: "create_order", failure: "P0001" }]);
+      // The log says which company, user and request, which tool and Postgres's code for the failure, and nothing else.
+      expect(log.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([{ event: "tool_failed", org: `org:${who.orgId}`, user: who.userId, request: expect.any(String), tool: "create_order", failure: "P0001" }]);
     } finally {
       log.mockRestore();
       await asOwner((db) => db.query("DROP FUNCTION break_lines CASCADE"));

@@ -53,7 +53,7 @@ Stockroom is signing many small distributors on a shared plan, and one large ret
 
 ## Where the server touches company data
 
-This is the server as copied from step 6. "Company from the token" means the `org_id` claim of the verified access token.
+This is the server as copied from step 6, before any change in this step. "What changes in which prompt" below says what is done. "Company from the token" means the `org_id` claim of the verified access token.
 
 ### Tools
 
@@ -108,14 +108,22 @@ Later steps carry the same context outside the request: `tenantObjectName(ctx)` 
 
 ## What changes in which prompt
 
-| Prompt | Change |
-| --- | --- |
-| 3 | The tenant module, the context in every handler, the key and name helpers, the envelope, company in the cursor, and the log gaps |
-| 4 | The `tenants` table, the router, the dedicated database, and migrations across every database |
-| 5 | Company settings with the KV cache, members, invitations and the company picker |
-| 6 (optional) | Single sign-on for one company |
-| 7 | The cross-tenant tests, with the results recorded below |
-| 8 | Deploy, and confirm which database each company reached |
+| Prompt | Change | Status |
+| --- | --- | --- |
+| 3 | The tenant module, the context in every handler, the key and name helpers, the envelope, company in the cursor, and the log gaps | Done 2026-12-24 |
+| 4 | The `tenants` table, the router, the dedicated database, and migrations across every database | To do |
+| 5 | Company settings with the KV cache, members, invitations and the company picker | To do |
+| 6 (optional) | Single sign-on for one company | To do |
+| 7 | The cross-tenant tests, with the results recorded below | To do |
+| 8 | Deploy, and confirm which database each company reached | To do |
+
+### Decided while building prompt 3
+
+- **One door for tools.** Every tool is added with `addTool` (`src/add-tool.ts`), which hands it the tenant context and writes its log line, so a new tool can't forget either.
+- **Unknown input is refused, not ignored.** A model that sends `org_id` gets an error, so it can't believe it picked a company.
+- **The context also carries a request ID**, which the log lines and the envelope need.
+- **The envelope has no role.** Work that runs later calls `resolveTenant` again and gets today's role, or nothing if the person was removed.
+- **The tier is `shared` for everyone** until prompt 4 adds the `tenants` table.
 
 ## Known limits
 

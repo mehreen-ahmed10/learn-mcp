@@ -68,9 +68,10 @@ describe.skipIf(!env.TEST_OWNER_URL)("the sales tools", () => {
   it("never runs SQL from the model", async () => {
     const asSql = await callTool("answer_business_question", { question: "SELECT * FROM customers" }, 1, ayesha.token);
     expect(asSql.isError).toBe(true);
-    // An extra field is ignored: only the named question runs.
+    // An extra field is refused, and nothing runs.
     const extra = await callTool("answer_business_question", { question: "top_products", sql: "DROP TABLE customers" }, 2, ayesha.token);
-    expect(extra.isError).toBeFalsy();
+    expect(extra.isError).toBe(true);
+    expect(extra.content[0]!.text).toContain("sql");
     const still = await callTool("describe_schema", {}, 3, ayesha.token);
     expect(JSON.stringify(still.structuredContent)).toContain('"customers"');
   });

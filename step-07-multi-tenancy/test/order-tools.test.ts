@@ -176,7 +176,9 @@ describe.skipIf(!env.TEST_OWNER_URL)("the order tools", () => {
   it("tenant isolation: another company sees none of it, even with this company's cursor", async () => {
     expect(await list({}, bilal)).toEqual({ orders: [], nextCursor: null });
     const { nextCursor } = await list({ limit: 5 });
-    expect(await list({ limit: 5, cursor: nextCursor }, bilal)).toEqual({ orders: [], nextCursor: null });
+    const stolen = await callTool("list_orders", { limit: 5, cursor: nextCursor }, 1, bilal.token);
+    expect(stolen.isError).toBe(true);
+    expect(stolen.content[0]!.text).toContain("another person or company");
     for (const group_by of ["month", "product", "customer"]) {
       expect(await summarize({ group_by }, bilal)).toMatchObject({ totals: { orders: 0, revenue: 0, averageOrderValue: 0 }, groups: [] });
     }

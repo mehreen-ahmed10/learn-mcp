@@ -3,8 +3,8 @@ import { createMcpHandler } from "agents/mcp/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createAuth } from "./auth/auth";
-import { currentRole, toAuthInfo } from "./auth/identity";
 import { consentPage, signInPage } from "./auth/pages";
+import { resolveTenant, withTenant } from "./tenant";
 import { registerTools } from "./tools";
 
 // Created once per Worker instance, when it starts. It holds no request data, so sharing it is safe.
@@ -73,16 +73,16 @@ const protectedMcp = requireMcpAuth(
       return forbidden("This token doesn't name a user and a company. Disconnect and connect again.");
     }
 
-    // The role is looked up now, not taken from the token, so a removal or a demotion
-    // counts from the very next call.
-    const role = await currentRole(env.AUTH_DB, userId, orgId);
-    if (!role) {
+    // The one place a request learns whose it is. Membership and role are looked up now, not
+    // taken from the token, so a removal or a demotion counts from the very next call.
+    const tenant = await resolveTenant(env.AUTH_DB, { orgId, userId, requestId: crypto.randomUUID() });
+    if (!tenant) {
       return forbidden("You are no longer a member of the company you connected with. Ask its admin, or connect again.");
     }
 
     const token = request.headers.get("Authorization")?.replace(/^(Bearer|DPoP)\s+/i, "") ?? "";
     const scopes = typeof claims.scope === "string" ? claims.scope.split(" ") : [];
-    const authInfo = toAuthInfo({ userId, orgId, role }, token, clientId, scopes, claims.exp, mcpResource);
+    const authInfo = withTenant({ token, clientId, scopes, expiresAt: claims.exp, resource: new URL(mcpResource) }, tenant);
     return handler.fetch(request, { authInfo });
   },
   { resource: mcpResource },

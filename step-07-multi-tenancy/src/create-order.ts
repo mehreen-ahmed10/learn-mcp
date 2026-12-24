@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { CommitUnknownError, type Db } from "./db";
+import { addTool } from "./add-tool";
 import { forTenant } from "./tenant";
 import { isoDate, logFailure, toolError } from "./tool-helpers";
 
@@ -138,7 +139,8 @@ async function saveOrder(db: Db, orgId: string, order: NewOrder, date: string): 
 }
 
 export function registerCreateOrder(server: McpServer): void {
-  server.registerTool(
+  addTool(
+    server,
     "create_order",
     {
       title: "Create an order",
@@ -150,7 +152,7 @@ export function registerCreateOrder(server: McpServer): void {
       // (not idempotent), and touches nothing outside this database (closed world).
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async (order, ctx) => {
+    async (order, tenant) => {
       const names = order.items.map((item) => item.product.toLowerCase());
       const repeated = order.items.find((item, i) => names.indexOf(item.product.toLowerCase()) !== i);
       if (repeated) return toolError(`The order was not saved. "${repeated.product}" is listed more than once. List each product once, with the full quantity.`);
@@ -160,13 +162,13 @@ export function registerCreateOrder(server: McpServer): void {
       if (date < "2000-01-01") return toolError(`The order was not saved. order_date (${date}) is too long ago to be right. Check the year with the user.`);
 
       try {
-        const saved = await forTenant(ctx, (db, orgId) => saveOrder(db, orgId, order, date));
+        const saved = await forTenant(tenant, (db, orgId) => saveOrder(db, orgId, order, date));
         const lines = saved.items.map((i) => `- ${i.quantity} x ${i.product} at ${i.unitPrice} = ${i.lineTotal}`);
         const text = `Created order ${saved.orderId} for ${saved.customer} (${saved.customerEmail}), dated ${saved.date} (PKR):\n${lines.join("\n")}\nTotal ${saved.total}`;
         return { content: [{ type: "text" as const, text }], structuredContent: saved };
       } catch (error) {
         if (error instanceof OrderProblem) return toolError(`The order was not saved.\n${error.message}`);
-        logFailure("create_order", ctx, error);
+        logFailure("create_order", tenant, error);
         if (error instanceof CommitUnknownError) {
           return toolError("The connection dropped while saving, so the order may or may not exist. Don't try again yet: use list_orders to look for it, and create it only if it isn't there.");
         }

@@ -25,6 +25,9 @@ export function failureKind(error: unknown): string {
   return typeof name === "string" ? name : "unknown";
 }
 
+/** Who a connection is for, added to its log lines (logFields in src/tenant.ts). */
+export type LogFields = Record<string, string>;
+
 // Long enough for Neon to wake up after scaling to zero, short enough not to leave the user waiting.
 const CONNECT_TIMEOUT_MS = 5_000;
 
@@ -33,7 +36,7 @@ const CONNECT_TIMEOUT_MS = 5_000;
  * A Worker must not keep a connection (or any data) between requests (book lesson 17.4),
  * so every request opens its own and closes it in `finally`, even when the work fails.
  */
-export async function withDb<T>(work: (db: Db) => Promise<T>): Promise<T> {
+export async function withDb<T>(work: (db: Db) => Promise<T>, who: LogFields = {}): Promise<T> {
   const client = new pg.Client({ connectionString: env.HYPERDRIVE.connectionString, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
 
   // If the connection drops while it is idle (Neon scales to zero, networks blip), pg emits
@@ -44,7 +47,7 @@ export async function withDb<T>(work: (db: Db) => Promise<T>): Promise<T> {
   let closing = false;
   client.on("error", (error) => {
     if (closing) return;
-    console.error(JSON.stringify({ event: "postgres_connection_error", failure: failureKind(error) }));
+    console.error(JSON.stringify({ event: "postgres_connection_error", ...who, failure: failureKind(error) }));
   });
 
   await client.connect();
@@ -54,7 +57,7 @@ export async function withDb<T>(work: (db: Db) => Promise<T>): Promise<T> {
     closing = true;
     // Closing can fail too if the connection is already gone; that must not hide the real result.
     await client.end().catch((error: unknown) => {
-      console.error(JSON.stringify({ event: "postgres_close_error", failure: failureKind(error) }));
+      console.error(JSON.stringify({ event: "postgres_close_error", ...who, failure: failureKind(error) }));
     });
   }
 }
@@ -66,7 +69,7 @@ export class CommitUnknownError extends Error {}
  * Runs the work in one transaction: everything it writes is saved together, or, if anything
  * throws, nothing is.
  */
-export function inTransaction<T>(work: (db: Db) => Promise<T>): Promise<T> {
+export function inTransaction<T>(work: (db: Db) => Promise<T>, who: LogFields): Promise<T> {
   return withDb(async (db) => {
     await db.query("BEGIN");
     let result: T;
@@ -83,5 +86,5 @@ export function inTransaction<T>(work: (db: Db) => Promise<T>): Promise<T> {
       throw new CommitUnknownError(error instanceof Error ? error.message : String(error));
     }
     return result;
-  });
+  }, who);
 }
