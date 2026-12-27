@@ -2,7 +2,7 @@
 
 How this server keeps Stockroom's customers apart. A **tenant** is one customer company: its people, settings and data.
 
-- **Status:** decided on 2026-12-24. The code doesn't do all of this yet: the plan below says what changes in which prompt.
+- **Status:** decided on 2026-12-24, built and tested by 2026-12-27. The plan below says what changed in which prompt.
 - **Decision:** shared tables with row-level security for most companies, and a dedicated Neon database for companies on the **enterprise** tier. One deployment serves both.
 
 ## The problem
@@ -113,9 +113,9 @@ Later steps carry the same context outside the request: `tenantObjectName(ctx)` 
 | 3 | The tenant module, the context in every handler, the key and name helpers, the envelope, company in the cursor, and the log gaps | Done 2026-12-24 |
 | 4 | The `tenants` table, the router, the dedicated database, and migrations across every database | Done 2026-12-24 |
 | 5 | Company settings with the KV cache, members, invitations and the company picker | Done 2026-12-24 |
-| 6 (optional) | Single sign-on for one company | To do |
+| 6 (optional) | Single sign-on for one company | Skipped (optional) |
 | 7 | The cross-tenant tests, with the results recorded below | Done 2026-12-25 |
-| 8 | Deploy, and confirm which database each company reached | To do |
+| 8 | Deploy, and confirm which database each company reached | Done 2026-12-27 |
 
 ### Decided while building prompt 3
 
@@ -155,7 +155,7 @@ Later steps carry the same context outside the request: `tenantObjectName(ctx)` 
 
 ## Test results
 
-Run on 2026-12-25 on this PC, against a temporary Neon branch: **every attack failed.** The cross-tenant suite passed 25 of 25 tests, and the whole test run 208 of 208. The deployed server hasn't been tested yet: prompt 8 does that.
+Run on 2026-12-25 on this PC, against a temporary Neon branch: **every attack failed.** The cross-tenant suite passed 25 of 25 tests, and the whole test run 208 of 208. The deployed server was tested by hand on 2026-12-27: see the end of this section.
 
 The suite is in `test/tenancy/` and runs with `npm test`. It has two companies, one on the shared tier and one on its own database. Each attacks the other, so every row below was tried both ways. A copy of each company's rows was also put in the *other* company's database, as if someone had made a mistake, so the guards behind the router were tested too.
 
@@ -176,6 +176,21 @@ The suite is in `test/tenancy/` and runs with `npm test`. It has two companies, 
 **Does the suite notice a leak?** With both guards switched off, the same attacks do find the other company's customers, products and orders. Four bugs were also planted, one at a time: a member list without its company filter, a cache key without the company, a member lookup without the company, and row-level security off on one table. The suite missed the member lookup at first, because a second check stopped the removal, though the wording would have revealed that the person exists. An attack was added for that, and all four are now caught.
 
 **What it doesn't prove.** It covers the attacks we thought of. A new tool, resource or prompt fails the suite until someone adds an attack for it. Later kinds of work, such as queues and events, need their own.
+
+### On the deployed server (2026-12-27)
+
+Two test users, in different companies: Amna in Claude (shared tier) and Bilal in ChatGPT (enterprise tier, moved to its own database while it was empty).
+
+| What was tried | What happened |
+| --- | --- |
+| Bilal created an order | Saved as `SO-10153` in the retailer's database only. The shared database has no such order. |
+| Amna asked for `SO-10153` | Not found. Amna's newest order is `SO-10152`. |
+| Bilal asked for the orders of Amna's company, before joining it | Not shown. ChatGPT checked the list of Bilal's companies, and Amna's wasn't on it. |
+| Each admin changed their own company's settings | Saved, each in that company's own database |
+| Bilal joined Amna's company as a member, picked it when reconnecting, and tried to change its currency | ChatGPT read the member role and declined without calling the settings tool, so this didn't test the server's own refusal (403). The automated tests do. The currency is still PKR. |
+| Bilal picked each company in turn | The picker didn't loop |
+
+**Which database did each company reach?** The `tool_call` log lines name it. All 6 calls for Amna's company say `HYPERDRIVE` (the shared database), including the 2 Bilal made as a member there. All 6 calls for Bilal's company say `HYPERDRIVE_RETAILER` (the retailer's own). A direct look in both databases for `SO-10153` and the settings agreed.
 
 ## Sources
 
