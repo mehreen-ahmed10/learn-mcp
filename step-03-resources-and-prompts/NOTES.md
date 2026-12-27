@@ -68,9 +68,8 @@ Retest after the redeploy (19 December):
 ## Screenshots
 
 - `claude.png`: claude.ai running the **Summarise my notes** prompt from the **+** menu, summarising only the Karachi Foods notes.
-- `claude-resource.png` (optional extra): the note "Call with Ali at Karachi Foods" under **+** > **Plugins** > **Files**.
-- `chatgpt.png`: ChatGPT summarising the Karachi Foods notes, with **"Worked for 7s"** opened to show the `list_notes` and `get_note` calls.
-- `inspector.png` (optional extra): the MCP Inspector reading a `note://` resource.
+- `claude-resource.png` (optional extra): a note attached to a chat as a resource, and Claude reading it.
+- `chatgpt.png`: ChatGPT summarising the Karachi Foods notes.
 
 ## Why MCP prompts are rarely used today
 
