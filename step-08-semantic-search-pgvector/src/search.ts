@@ -29,7 +29,11 @@ export interface FoundProduct {
 
 /** The nearest rules, nearest first, however far they are: the caller applies the threshold. */
 export async function nearestPassages(db: Db, orgId: string, asked: AskedQuestion, limit: number): Promise<FoundPassage[]> {
-  // Ordered by the distance itself, not by the similarity, or a vector index could never help.
+  // The vector index (0010) looks at 40 rules from ANY company, and the company filter comes after. If
+  // those 40 were all other companies', we would find nothing and wrongly abstain. With this setting
+  // it keeps looking until it has enough. It lasts for this transaction only.
+  await db.query("SELECT set_config('hnsw.iterative_scan', 'strict_order', true)");
+  // Ordered by the distance itself, not by the similarity, or a vector index (0010) could never help.
   const { rows } = await db.query<FoundPassage>(
     `SELECT d.title AS document, p.document_id AS "documentId", p.line, p.content, 1 - (p.embedding <=> $2::vector) AS similarity
        FROM policy_passages p
