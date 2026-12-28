@@ -37,5 +37,5 @@ describe.skipIf(!env.TEST_OWNER_URL)("query check: every tool's own queries filt
     const different = expected.filter(([, answer], i) => JSON.stringify(answer) !== JSON.stringify(actual[i]![1])).map(([label]) => label);
     expect(different, "These calls run a query with no org_id filter of its own").toEqual([]);
     expect(actual).toHaveLength(expected.length);
-  });
+  }, 120_000); // every call of every tool, twice, over the internet: more than 30 seconds on a slow evening
 });

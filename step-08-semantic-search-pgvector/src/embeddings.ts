@@ -53,7 +53,9 @@ export const WORKERS_AI_MODEL = "@cf/baai/bge-m3";
 export function workersAiEmbedder(run: (model: typeof WORKERS_AI_MODEL, input: { text: string[] }) => Promise<unknown>): Embedder {
   return {
     model: WORKERS_AI_MODEL,
-    minSimilarity: 0.5, // the book's starting point. The question set (npm run eval:retrieval) decides it.
+    // Chosen with npm run eval:retrieval: 0.5 let "Do we deliver on Sundays?" through (0.54), and 0.56
+    // loses the rule about returning drinks (0.558). Measure again before you change it.
+    minSimilarity: 0.55,
     async embed(texts) {
       const vectors: number[][] = [];
       for (let i = 0; i < texts.length; i += BATCH) {
@@ -72,27 +74,28 @@ export function workersAiEmbedder(run: (model: typeof WORKERS_AI_MODEL, input: {
 // It is not a model. It counts words, and a short list says which words mean the same. The same
 // text always gets the same numbers, with no network and no cost, so tests can rely on it. It
 // shows that the search is wired up correctly: the right company, the citation, the threshold.
-// It can't show how good a real model is. npm run eval:retrieval measures that.
+// It can't show how good a real model is: npm run eval:retrieval without EMBEDDER=test does. Some of the
+// words below are there so that it can answer that question set, which lets CI notice a change.
 
 const SAME_MEANING: Record<string, string[]> = {
   discount: ["discount", "discounts", "rebate", "cheaper", "off", "reduction"],
   return: ["return", "returns", "returned", "refund", "refunds", "refunded", "back"],
   open: ["open", "opened", "unsealed"],
   damaged: ["damaged", "broken", "spoiled", "faulty", "torn"],
-  pay: ["pay", "pays", "paid", "payment", "payments", "invoice", "invoices"],
+  pay: ["pay", "pays", "paid", "payment", "payments", "invoice", "invoices", "bill", "bills", "settle"],
   credit: ["credit", "owe", "owes", "owed", "unpaid"],
   late: ["late", "overdue"],
   new: ["new", "first"],
-  approve: ["approve", "approves", "approval", "approved", "permission"],
+  approve: ["approve", "approves", "approval", "approved", "permission", "yes"],
   customer: ["customer", "customers", "buyer", "buyers", "client", "clients", "shop", "shops"],
   order: ["order", "orders", "ordered", "purchase"],
   wash: ["wash", "washing", "clean", "cleaning", "soap", "detergent", "dishes", "plates"],
-  drink: ["drink", "drinks", "tea", "juice", "beverage"],
+  drink: ["drink", "drinks", "tea", "juice", "carton", "beverage"],
 };
 const meaningOf = new Map(Object.entries(SAME_MEANING).flatMap(([meaning, words]) => words.map((word) => [word, meaning] as const)));
 
 // Words in almost every sentence, which would make any two texts look alike.
-const COMMON = new Set("a an and any anything are as at be before by can do does for from get gets give given has have how i if in is it its may me must my no not of on or our something than that the their them then there they this to up us was we what when which who will with without you your".split(" "));
+const COMMON = new Set("a an and any anything are as at be before by can do does for from get gets give given has have how i if in is it its may me must my no not of on or our say someone something than that the their them then there they this to up us was we what when which who will with without you your".split(" "));
 
 /** A place from 0 to 1,023 for a word: always the same one (the FNV-1a hash). */
 function placeOf(word: string): number {

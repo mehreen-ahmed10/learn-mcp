@@ -105,6 +105,17 @@ describe.skipIf(!env.TEST_OWNER_URL)("search by meaning", () => {
       expect(products.length).toBeLessThanOrEqual(5);
     });
 
+    it.each([["Which product comes in the 475g pack?", "Black Tea 475g"], ["Is the 800g one in the catalog?", "Iodised Salt 800g"], ["Do we sell atta?", "Atta Flour 10kg"]])(
+      "finds a product by a word in its name, which has no meaning to search by: %s", async (question, name) => {
+        const { found, products } = await find(dana, question);
+        expect(found).toBe(true);
+        expect(products[0]!.name).toBe(name);
+      });
+
+    it("reads words with search signs in them as plain words", async () => {
+      expect((await find(dana, "475g | 800g & !(tea) 'x':*")).products.map((p) => p.name)).toEqual(expect.arrayContaining(["Black Tea 475g", "Iodised Salt 800g"]));
+    });
+
     it("says so when nothing in the catalog is close, or the catalog is empty", async () => {
       for (const [who, what] of [[dana, "a bicycle helmet"], [empty, "detergent for clothes"]] as const) {
         expect(await find(who, what)).toMatchObject({ found: false, products: [], message: expect.stringContaining("No product") });

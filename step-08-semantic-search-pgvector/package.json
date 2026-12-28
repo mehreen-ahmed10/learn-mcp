@@ -16,6 +16,7 @@
     "db:seed:live": "node scripts/seed-my-company.ts live",
     "embed": "node scripts/embed.ts dev",
     "embed:live": "node scripts/embed.ts live",
+    "eval:retrieval": "node scripts/eval-retrieval.ts",
     "tenant:move": "node scripts/move-tenant.ts",
     "user:verify": "node scripts/verify-email.ts"
   },
