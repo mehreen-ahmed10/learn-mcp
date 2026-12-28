@@ -11,7 +11,7 @@
 SELECT set_config('app.tenant_id', 'demo-company', true);
 
 CREATE TEMP TABLE seed_categories  ON COMMIT DROP AS SELECT category_id, name FROM categories WHERE org_id = 'demo-company';
-CREATE TEMP TABLE seed_products    ON COMMIT DROP AS SELECT product_id, name, category_id, list_price FROM products WHERE org_id = 'demo-company';
+CREATE TEMP TABLE seed_products    ON COMMIT DROP AS SELECT product_id, name, category_id, list_price, description FROM products WHERE org_id = 'demo-company';
 CREATE TEMP TABLE seed_customers   ON COMMIT DROP AS SELECT customer_id, name, email, city FROM customers WHERE org_id = 'demo-company';
 CREATE TEMP TABLE seed_orders      ON COMMIT DROP AS SELECT order_id, customer_id, order_date FROM orders WHERE org_id = 'demo-company';
 CREATE TEMP TABLE seed_order_items ON COMMIT DROP AS SELECT order_id, product_id, quantity, unit_price FROM order_items WHERE org_id = 'demo-company';
@@ -22,8 +22,9 @@ INSERT INTO categories (org_id, category_id, name)
 SELECT current_setting('seed.target_org'), category_id, name FROM seed_categories
 ON CONFLICT DO NOTHING;
 
-INSERT INTO products (org_id, product_id, name, category_id, list_price)
-SELECT current_setting('seed.target_org'), product_id, name, category_id, list_price FROM seed_products
+-- The descriptions are copied, their embeddings are not: npm run embed makes them for each company.
+INSERT INTO products (org_id, product_id, name, category_id, list_price, description)
+SELECT current_setting('seed.target_org'), product_id, name, category_id, list_price, description FROM seed_products
 ON CONFLICT DO NOTHING;
 
 INSERT INTO customers (org_id, customer_id, name, email, city)

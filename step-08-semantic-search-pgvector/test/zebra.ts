@@ -9,7 +9,7 @@ import { asOwner } from "./owner-db";
 //   SO-10002  20 March  5 pads at 120                   600
 //   SO-10003  2 April   20 pens at 50                 1,000
 export const ZEBRA_TOTALS = { orders: 3, revenue: 2300 };
-export const ZEBRA_ROWS = { categories: 1, products: 2, customers: 4, orders: 3, order_items: 4, company_settings: 1 };
+export const ZEBRA_ROWS = { categories: 1, products: 2, customers: 4, orders: 3, order_items: 4, company_settings: 1, policy_documents: 1, policy_passages: 2 };
 export const ZEBRA_SETTINGS = { currency: "PKR", fiscal_year_start_month: 7, sales_threshold: 900 };
 
 export async function loadZebra(orgId: string, url?: string): Promise<void> {
@@ -25,6 +25,10 @@ export async function loadZebra(orgId: string, url?: string): Promise<void> {
     await run(`INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price) VALUES
       ($1, 'SO-10001', 1, 10, 50), ($1, 'SO-10001', 2, 2, 100), ($1, 'SO-10002', 2, 5, 120), ($1, 'SO-10003', 1, 20, 50)`);
     await run("INSERT INTO company_settings (org_id, currency, fiscal_year_start_month, sales_threshold) VALUES ($1, 'PKR', 7, 900)");
+    await run("INSERT INTO policy_documents (org_id, document_id, title) VALUES ($1, 'returns', 'Zebra returns')");
+    await run(`INSERT INTO policy_passages (org_id, document_id, line, content, embedding, embedding_model) VALUES
+      ($1, 'returns', 1, 'Zebra pens may be returned within 9 days.', array_fill(0.5::real, ARRAY[1024])::vector, 'test'),
+      ($1, 'returns', 2, 'Zebra pads may not be returned.', array_fill(0.5::real, ARRAY[1024])::vector, 'test')`);
     await db.query("COMMIT");
   }, url);
 }

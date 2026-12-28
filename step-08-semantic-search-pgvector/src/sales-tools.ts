@@ -45,7 +45,10 @@ type SchemaTable = z.infer<typeof describeSchemaOutput>["tables"][number];
 async function describeSchema(tenant: TenantContext): Promise<SchemaTable[]> {
   return forTenant(tenant, async (db, orgId) => {
     const columns = await db.query<{ table_name: string; column_name: string; data_type: string; nullable: boolean }>(
-      `SELECT table_name::text, column_name::text, data_type::text, is_nullable = 'YES' AS nullable
+      `SELECT table_name::text, column_name::text,
+              -- Postgres calls an extension's type USER-DEFINED. udt_name is its real name, vector.
+              CASE data_type WHEN 'USER-DEFINED' THEN udt_name ELSE data_type END::text AS data_type,
+              is_nullable = 'YES' AS nullable
          FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = ANY($1)
         ORDER BY table_name, ordinal_position`,

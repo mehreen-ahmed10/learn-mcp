@@ -118,7 +118,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("data matrix", () => {
       };
       const data = (label: string) => answer(label).structuredContent as Record<string, any>; // any: each tool's answer has its own shape
 
-      const { company_settings: _notSales, ...SALES_ROWS } = ZEBRA_ROWS; // describe_schema covers the sales tables only
+      const { company_settings: _settings, policy_documents: _documents, policy_passages: _passages, ...SALES_ROWS } = ZEBRA_ROWS; // describe_schema covers the sales tables only
       // Everything of its own. These numbers were added up by hand (test/zebra.ts).
       expect(Object.fromEntries(data("describe_schema {}").tables.map((t: { name: string; rowsInYourCompany: number }) => [t.name, t.rowsInYourCompany]))).toEqual(SALES_ROWS);
       expect(data("get_company_settings {}").settings).toEqual(ZEBRA_SETTINGS);

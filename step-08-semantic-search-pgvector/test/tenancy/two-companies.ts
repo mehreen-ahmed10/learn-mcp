@@ -22,10 +22,10 @@ export interface Company extends Connection {
   secrets: string[];
 }
 
-interface Data { customer: string; customerEmail: string; city: string; product: string; category: string; order: string; price: number; threshold: number }
+interface Data { customer: string; customerEmail: string; city: string; product: string; category: string; order: string; price: number; threshold: number; rule: string }
 
-const FALCON: Data = { customer: "Falconcrest Stores", customerEmail: "buyer@falconcrest.example", city: "Falconabad", product: "Falcon Feather Lamp", category: "Falconry", order: "SO-71717", price: 7171, threshold: 717171 };
-const HERON: Data = { customer: "Heronbay Mart", customerEmail: "buyer@heronbay.example", city: "Heronpur", product: "Heron Reed Basket", category: "Heronware", order: "SO-82828", price: 8282, threshold: 828282 };
+const FALCON: Data = { customer: "Falconcrest Stores", customerEmail: "buyer@falconcrest.example", city: "Falconabad", product: "Falcon Feather Lamp", category: "Falconry", order: "SO-71717", price: 7171, threshold: 717171, rule: "Falcon feathers may be returned within 71 days." };
+const HERON: Data = { customer: "Heronbay Mart", customerEmail: "buyer@heronbay.example", city: "Heronpur", product: "Heron Reed Basket", category: "Heronware", order: "SO-82828", price: 8282, threshold: 828282, rule: "Heron reeds may be returned within 82 days." };
 
 async function load(url: string, orgId: string, d: Data): Promise<void> {
   await asOwner(async (db) => {
@@ -36,6 +36,8 @@ async function load(url: string, orgId: string, d: Data): Promise<void> {
     await db.query("INSERT INTO orders (org_id, order_id, customer_id, order_date) VALUES ($1, 'SO-10001', 1, '2026-03-05'), ($1, $2, 1, '2026-04-02')", [orgId, d.order]);
     await db.query("INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price) VALUES ($1, 'SO-10001', 1, 1, $3), ($1, $2, 1, 2, $3)", [orgId, d.order, d.price]);
     await db.query("INSERT INTO company_settings (org_id, currency, fiscal_year_start_month, sales_threshold) VALUES ($1, 'PKR', 7, $2)", [orgId, d.threshold]);
+    await db.query("INSERT INTO policy_documents (org_id, document_id, title) VALUES ($1, 'returns', 'Returns')", [orgId]);
+    await db.query("INSERT INTO policy_passages (org_id, document_id, line, content, embedding, embedding_model) VALUES ($1, 'returns', 1, $2, array_fill(0.5::real, ARRAY[1024])::vector, 'test')", [orgId, d.rule]);
     await db.query("COMMIT");
   }, url);
 }
@@ -45,11 +47,11 @@ async function company(name: string, tier: Company["tier"], data: Data): Promise
   const who = await connect(browser);
   const binding = tier === "shared" ? "HYPERDRIVE" : "HYPERDRIVE_RETAILER";
   await env.AUTH_DB.prepare("UPDATE tenants SET tier = ?, database_binding = ? WHERE org_id = ?").bind(tier, binding, who.orgId).run();
-  const { customer, customerEmail, city, product, category, order, price, threshold } = data;
+  const { customer, customerEmail, city, product, category, order, price, threshold, rule } = data;
   return {
     ...who, browser, email, tier, binding, data,
     ownerUrl: tier === "shared" ? env.TEST_OWNER_URL : env.TEST_RETAILER_OWNER_URL,
-    secrets: [name, email, who.orgId, who.userId, customer, customerEmail, city, product, category, order, String(price), String(threshold)],
+    secrets: [name, email, who.orgId, who.userId, customer, customerEmail, city, product, category, order, String(price), String(threshold), rule],
   };
 }
 
@@ -74,7 +76,7 @@ export async function everythingOf({ orgId }: Company): Promise<unknown> {
   const rows = (url: string) =>
     asOwner(async (db) => {
       const found: Record<string, unknown> = {};
-      for (const table of ["categories", "products", "customers", "orders", "order_items", "company_settings"]) {
+      for (const table of ["categories", "products", "customers", "orders", "order_items", "company_settings", "policy_documents", "policy_passages"]) {
         found[table] = (await db.query(`SELECT to_jsonb(t)::text AS row FROM ${table} t WHERE org_id = $1 ORDER BY 1`, [orgId])).rows;
       }
       return found;

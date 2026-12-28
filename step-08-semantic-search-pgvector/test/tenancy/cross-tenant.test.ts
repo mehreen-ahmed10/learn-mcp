@@ -179,7 +179,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
     });
 
     it("with the WHERE clause gone from the query: row-level security still blocks it", async () => {
-      for (const table of ["categories", "products", "customers", "orders", "order_items", "company_settings"]) {
+      for (const table of ["categories", "products", "customers", "orders", "order_items", "company_settings", "policy_documents", "policy_passages"]) {
         const rows = await forTenant(context(me), async (db) => (await db.query<{ org_id: string }>(`SELECT * FROM ${table}`)).rows);
         expect(rows.length, table).toBeGreaterThan(0);
         expect(rows.filter((row) => row.org_id !== me.orgId), table).toEqual([]);
