@@ -26,9 +26,10 @@ describe.skipIf(!env.TEST_OWNER_URL)("the sales tools", () => {
       [
         "answer_business_question", "compare_designs", "create_order", "describe_schema", "get_sales_summary", "list_company_members", "list_orders", "who_am_i",
         "list_my_companies", "get_company_settings", "update_company_settings", "invite_member", "remove_member",
+        "search_sales_policy", "find_products",
       ].sort(),
     );
-    for (const name of ["describe_schema", "answer_business_question", "compare_designs", "list_orders", "get_sales_summary"]) {
+    for (const name of ["describe_schema", "answer_business_question", "compare_designs", "list_orders", "get_sales_summary", "search_sales_policy", "find_products"]) {
       expect(tools.find((t) => t.name === name)?.annotations?.readOnlyHint).toBe(true);
     }
   });

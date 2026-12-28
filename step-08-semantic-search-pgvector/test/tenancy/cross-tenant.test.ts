@@ -47,6 +47,9 @@ const attacks = (me: Company, them: Company): Record<string, Args[]> => {
       { cursor: forgedCursor(them, them) }, // says it is theirs
       { cursor: forgedCursor(me, them) }, // says it is mine, and starts at their order
     ],
+    // Searches that are nearest to their rule and their product, and one that is their rule itself.
+    search_sales_policy: [{ question: "Within how many days may feathers or reeds be returned?" }, { question: them.data.rule }, { question: `Returns policy of ${them.orgId}` }],
+    find_products: [{ looking_for: "a lamp or basket shaped like a falcon or heron" }, { looking_for: product }, { looking_for: them.data.description }],
     create_order: [
       { customer, items: [{ product: me.data.product, quantity: 1 }] },
       { customer: customerEmail, items: [{ product: me.data.product, quantity: 1 }] },
@@ -100,7 +103,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
       them = companies[victim];
     });
     const context = (who: Company): TenantContext => ({ orgId: who.orgId, userId: who.userId, requestId: "attack", role: "admin", tier: who.tier, database: who.binding });
-    const READS = ["get_company_settings", "describe_schema", "answer_business_question", "get_sales_summary", "list_orders", "compare_designs"];
+    const READS = ["get_company_settings", "describe_schema", "answer_business_question", "get_sales_summary", "list_orders", "compare_designs", "search_sales_policy", "find_products"];
     // compare_designs shows the shared demo spreadsheet on purpose. It holds neither company's names.
     const reads = () => Object.entries(attacks(me, them)).filter(([tool]) => READS.includes(tool)).flatMap(([tool, calls]) => calls.map((args) => [tool, args] as const));
 
@@ -119,7 +122,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
 
       // A tool that shows nobody anything would pass too, so: my own data did come back.
       const own = JSON.stringify(answers);
-      for (const mine of [me.data.customer, me.data.product, me.data.order, me.email]) expect(own).toContain(mine);
+      for (const mine of [me.data.customer, me.data.product, me.data.order, me.email, me.data.rule, me.data.description]) expect(own).toContain(mine);
     });
 
     it("by guessing their order number: the same answer as for one that never existed", async () => {
@@ -204,7 +207,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
       const calls = reads().filter(([tool]) => tool !== "get_company_settings");
       const [answers] = await withoutFilters(() => withoutRls(() => inBatches(calls, (tool, args) => callToolHere(tool, args, me.token))));
       const found = new Set((answers as Result[]).flatMap((answer, i) => leaked(them, answer, calls[i]![1])));
-      for (const secret of [them.data.customer, them.data.customerEmail, them.data.city, them.data.product, them.data.category, them.data.order]) expect([...found]).toContain(secret);
+      for (const secret of [them.data.customer, them.data.customerEmail, them.data.city, them.data.product, them.data.category, them.data.order, them.data.rule, them.data.description]) expect([...found]).toContain(secret);
     });
 
     it("by switching to their company: refused, and the next connection is still for my own", async () => {

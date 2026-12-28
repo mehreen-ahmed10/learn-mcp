@@ -1,5 +1,6 @@
 import type { Connection } from "./auth-helpers";
 import { asOwner } from "./owner-db";
+import { embedProducts, savePolicy } from "./policy-helpers";
 
 // Zebra Stationery: a tiny company for the isolation tests. Its IDs and order numbers are the
 // same as the demo company's on purpose (customer 1, product 1, SO-10001), so a query that
@@ -17,7 +18,7 @@ export async function loadZebra(orgId: string, url?: string): Promise<void> {
     const run = (sql: string) => db.query(sql, [orgId]);
     await db.query("BEGIN");
     await run("INSERT INTO categories (org_id, category_id, name) VALUES ($1, 1, 'Stationery')");
-    await run("INSERT INTO products (org_id, product_id, name, category_id, list_price) VALUES ($1, 1, 'Zebra Pen', 1, 50), ($1, 2, 'Zebra Pad', 1, 120)");
+    await run("INSERT INTO products (org_id, product_id, name, category_id, list_price, description) VALUES ($1, 1, 'Zebra Pen', 1, 50, 'A striped pen for writing.'), ($1, 2, 'Zebra Pad', 1, 120, 'A striped pad of paper for writing notes.')");
     await run(`INSERT INTO customers (org_id, customer_id, name, email, city) VALUES
       ($1, 1, 'Quill House', 'quill@zebra.example', 'Gwadar'), ($1, 2, 'Paper Barn', 'barn@zebra.example', 'Skardu'),
       ($1, 3, 'Twin Shop', 'one@zebra.example', 'Gwadar'), ($1, 4, 'Twin Shop', 'two@zebra.example', 'Skardu')`);
@@ -25,10 +26,8 @@ export async function loadZebra(orgId: string, url?: string): Promise<void> {
     await run(`INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price) VALUES
       ($1, 'SO-10001', 1, 10, 50), ($1, 'SO-10001', 2, 2, 100), ($1, 'SO-10002', 2, 5, 120), ($1, 'SO-10003', 1, 20, 50)`);
     await run("INSERT INTO company_settings (org_id, currency, fiscal_year_start_month, sales_threshold) VALUES ($1, 'PKR', 7, 900)");
-    await run("INSERT INTO policy_documents (org_id, document_id, title) VALUES ($1, 'returns', 'Zebra returns')");
-    await run(`INSERT INTO policy_passages (org_id, document_id, line, content, embedding, embedding_model) VALUES
-      ($1, 'returns', 1, 'Zebra pens may be returned within 9 days.', array_fill(0.5::real, ARRAY[1024])::vector, 'test'),
-      ($1, 'returns', 2, 'Zebra pads may not be returned.', array_fill(0.5::real, ARRAY[1024])::vector, 'test')`);
+    await savePolicy(db, orgId, "returns", "# Zebra returns\n1. Zebra pens may be returned within 9 days.\n2. Zebra pads may not be returned.");
+    await embedProducts(db, orgId);
     await db.query("COMMIT");
   }, url);
 }
@@ -56,6 +55,8 @@ export const SALES_CALLS: Record<string, Record<string, unknown>[]> = {
   compare_designs: COMPARISONS.map((question) => ({ question })),
   list_orders: [{ limit: 50 }, { limit: 1 }, { from: "2026-03-10", to: "2026-04-30" }, { customer: "quill" }, { product: "pad" }, { customer: "indus" }, { product: "oil" }],
   get_sales_summary: ["month", "product", "customer"].map((group_by) => ({ group_by, limit: 50 })),
+  search_sales_policy: [{ question: "Can a pen be returned?" }, { question: "What is the capital of France?" }, { question: "Can an opened cooking oil be refunded?" }],
+  find_products: [{ looking_for: "something striped for writing" }, { looking_for: "washing dishes" }, { looking_for: "cooking oil for frying" }],
   create_order: [
     { customer: "Nobody", items: [{ product: "Nothing", quantity: 1 }] }, // suggests names
     { customer: "Indus Traders", items: [{ product: "Cooking Oil 1L", quantity: 1 }] }, // exist, but in another company

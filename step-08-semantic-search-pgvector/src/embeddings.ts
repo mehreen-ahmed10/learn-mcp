@@ -18,6 +18,11 @@ export const DIMENSIONS = 1024;
 export interface Embedder {
   /** Stored beside every embedding it makes. */
   model: string;
+  /**
+   * The lowest similarity a search accepts, from 0 to 1. Below it, the search says it found nothing.
+   * It belongs to the model, because each model has a scale of its own.
+   */
+  minSimilarity: number;
   /** One embedding for each text, in the same order. */
   embed(texts: string[]): Promise<number[][]>;
 }
@@ -48,6 +53,7 @@ export const WORKERS_AI_MODEL = "@cf/baai/bge-m3";
 export function workersAiEmbedder(run: (model: typeof WORKERS_AI_MODEL, input: { text: string[] }) => Promise<unknown>): Embedder {
   return {
     model: WORKERS_AI_MODEL,
+    minSimilarity: 0.5, // the book's starting point. The question set (npm run eval:retrieval) decides it.
     async embed(texts) {
       const vectors: number[][] = [];
       for (let i = 0; i < texts.length; i += BATCH) {
@@ -95,8 +101,11 @@ function placeOf(word: string): number {
   return hash % DIMENSIONS;
 }
 
+const TEST_MODEL = "test-words-v1";
+
 export const testEmbedder: Embedder = {
-  model: "test-words-v1",
+  model: TEST_MODEL,
+  minSimilarity: 0.3,
   async embed(texts) {
     const vectors = texts.map((text) => {
       const vector = new Array<number>(DIMENSIONS).fill(0);
@@ -105,7 +114,7 @@ export const testEmbedder: Embedder = {
       for (const word of words.length ? words : ["(nothing)"]) vector[placeOf(meaningOf.get(word) ?? word)]! += 1;
       return vector;
     });
-    return checkVectors(vectors, texts.length, this.model);
+    return checkVectors(vectors, texts.length, TEST_MODEL);
   },
 };
 
