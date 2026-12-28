@@ -53,8 +53,8 @@ Practice: 1C, 2B, 3A, 4D, 5C, 6A, 7C, 8B, 9A, 10D, 11C, 12D, 13C, 14C, 15A
 
 ## Reflection
 
-- **What I learned:** I learned that a search always finds a nearest rule, even when no rule answers the question. That is why the server needs a threshold, and why it must say "the policies don't cover this" instead of guessing.
+- **What I learned:** I learned that semantic search always returns the closest matching rule, even when none of the rules actually answers the question. This is why setting a similarity threshold is important. If no relevant rule is found, the server should clearly say that the policies do not cover the question rather than guessing.
 
-- **What was hard, and how I got past it:** Making the Cloudflare token was confusing, because the page looked different from the steps I had. I shared a screenshot, got new steps for that page, and then loaded the embeddings myself.
+- **What was hard, and how I got past it:** Creating the Cloudflare token was challenging because the webpage looked different from the instructions I was following. I shared a screenshot, received updated guidance based on the new interface, and successfully loaded the embeddings myself.
 
-- **What I will learn next on my own:** I will learn how to show results as a small screen inside the chat with MCP Apps, instead of only text.
+- **What I will learn next on my own:** I will learn generative-ui-mcp-apps
