@@ -47,6 +47,9 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         config: true,
+        // Nothing in a test may reach Cloudflare, so CI needs no login. The AI binding is the only
+        // one that could, and the test embedder (EMBEDDER in cloudflare.config.ts) replaces it.
+        remoteBindings: false,
         miniflare: {
           bindings: {
             TEST_MIGRATIONS: migrations,

@@ -48,6 +48,11 @@ export default defineConfig(({ mode }) => ({
 			HYPERDRIVE_RETAILER: bindings.hyperdrive({
 				id: "69a7346043d84ee3a3d59223d812519e",
 			}),
+			// Workers AI, which runs the embeddings model (src/embed.ts). It has no local version, so
+			// cf dev calls the real one, with your Cloudflare login. The tests never call it.
+			AI: bindings.ai(),
+			// Which embedder makes the numbers: the real model, or the one for tests (src/embeddings.ts).
+			EMBEDDER: bindings.text(mode === "test" ? "test" : "workers-ai"),
 		},
 	},
 }));

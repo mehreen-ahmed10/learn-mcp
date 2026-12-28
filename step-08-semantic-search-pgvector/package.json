@@ -14,6 +14,8 @@
     "db:connector-password:live": "node scripts/set-connector-password.ts live",
     "db:seed": "node scripts/seed-my-company.ts dev",
     "db:seed:live": "node scripts/seed-my-company.ts live",
+    "embed": "node scripts/embed.ts dev",
+    "embed:live": "node scripts/embed.ts live",
     "tenant:move": "node scripts/move-tenant.ts",
     "user:verify": "node scripts/verify-email.ts"
   },
