@@ -1,0 +1,4 @@
+# Copy this file to .dev.vars for `npm run dev` (BETTER_AUTH_URL is set in cloudflare.config.ts). .dev.vars is git-ignored: never commit it.
+# Generate the secret with: node -e "console.log(crypto.randomBytes(32).toString('base64'))"
+BETTER_AUTH_SECRET=replace-with-a-random-32-byte-secret
+# The database connection for npm run dev is in .env, not here (see .env.example).
