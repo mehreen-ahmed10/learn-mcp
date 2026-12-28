@@ -4,7 +4,7 @@ Live server: https://learn-mcp-step-04.mehreen-builds.workers.dev/mcp
 
 Route: On my own
 Hours: in class 6 · at home 2 · total 8
-Defence video: there are the screenshot of the results of chatgpt and claude.
+Defence video: https://youtu.be/1SxqSN1QkBs
 
 ## What I built and how to run it
 
@@ -30,7 +30,7 @@ The step 03 notes server, now behind sign-in. When someone adds it in Claude or 
   - `who_am_i` shows the caller's user, company and role.
   - `list_company_members` is for admins only. A member gets "Forbidden (403): only company admins…".
 - **Tables:** generated with `npx auth generate` into `migrations/0001_better_auth.sql`, and applied to the local and live D1.
-- **Tests:** 25, all passing. They sign in for real first, then check:
+- **Tests:** 42, all passing (25 for sign-in and notes, then 17 more after the security review). The first 25 sign in for real, then check:
   - the 401 and the discovery documents
   - the identity seen by tools
   - a demoted user and a removed member
