@@ -14,8 +14,8 @@ import { answersOf, demoNames, loadZebra, SALES_CALLS, ZEBRA_ROWS, ZEBRA_SETTING
 // It finds the tables in the database and the tools on the server, not in a list written
 // here, so a table or tool added later fails until it is covered.
 
-// These have a test of their own for two companies: test/company-tools.test.ts, or below.
-const COMPANY_TOOLS = ["who_am_i", "list_company_members", "list_my_companies", "update_company_settings", "invite_member", "remove_member"];
+// These have a test of their own for two companies: test/company-tools.test.ts, test/policy-tools.test.ts, or below.
+const COMPANY_TOOLS = ["who_am_i", "list_company_members", "list_my_companies", "update_company_settings", "invite_member", "remove_member", "add_policy_document"];
 
 const REFUSED = "42501"; // Postgres: "new row violates row-level security policy"
 const POLICY = "(org_id = current_setting('app.tenant_id'::text, true))";

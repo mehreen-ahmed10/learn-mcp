@@ -49,6 +49,8 @@ const attacks = (me: Company, them: Company): Record<string, Args[]> => {
     ],
     // Searches that are nearest to their rule and their product, and one that is their rule itself.
     search_sales_policy: [{ question: "Within how many days may feathers or reeds be returned?" }, { question: them.data.rule }, { question: `Returns policy of ${them.orgId}` }],
+    // Theirs has this same name. Saving mine must replace mine, with the same rule, and not theirs.
+    add_policy_document: [{ document_id: "returns", text: `# Returns\n1. ${me.data.rule}` }],
     find_products: [{ looking_for: "a lamp or basket shaped like a falcon or heron" }, { looking_for: product }, { looking_for: them.data.description }],
     create_order: [
       { customer, items: [{ product: me.data.product, quantity: 1 }] },
