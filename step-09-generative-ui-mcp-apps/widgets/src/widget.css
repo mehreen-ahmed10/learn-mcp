@@ -5,6 +5,7 @@
   color-scheme: light dark;
   --text: var(--color-text-primary, light-dark(#1a1a1a, #f2f2f2));
   --text-soft: var(--color-text-secondary, light-dark(#5c5c5c, #b5b5b5));
+  --line: var(--color-border-secondary, light-dark(#dcdcdc, #474747));
   --text-error: var(--color-text-danger, light-dark(#a3180f, #ff9d94));
 }
 
@@ -22,6 +23,27 @@ body {
 }
 
 .error {
+  padding-top: 4px;
   margin: 0;
   color: var(--text-error);
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--border-radius-md, 8px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ring-primary, light-dark(#1a66d1, #82b4ff));
+  outline-offset: 2px;
 }

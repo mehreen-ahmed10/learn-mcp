@@ -1,9 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { addTool } from "./add-tool";
+import { listOrdersOutput, type Order } from "./results";
 import { BUSINESS_QUESTIONS } from "./sales-queries";
 import { forTenant, tenantObjectName, type TenantContext } from "./tenant";
 import { isoDate, safelyQuery, toolError, wrongWayRound } from "./tool-helpers";
+import { ORDERS_TABLE_URI } from "./widgets";
 
 // Tools a company's staff use every day: page through orders, and total up sales.
 // A model has limited room to read, so both return a small page or summary, never a whole table.
@@ -33,20 +35,6 @@ const listOrdersInput = z.object({
     .describe("To get the next page, send the nextCursor of the page before, unchanged, with the same filters. Leave it out for the first page."),
 });
 
-const listOrdersOutput = z.object({
-  orders: z.array(
-    z.object({
-      orderId: z.string(),
-      date: z.string().describe("The order date, like 2026-03-31."),
-      customer: z.string(),
-      items: z.array(z.string()).describe('Every line of the order, like "10 x Cooking Oil 1L".'),
-      total: z.number().describe("The whole order's total in PKR, at the prices on the day of the sale."),
-    }),
-  ),
-  nextCursor: z.string().nullable().describe("Send this as cursor to get the next page. Null on the last page."),
-});
-
-type OrderRow = z.infer<typeof listOrdersOutput>["orders"][number];
 type Filters = Pick<z.infer<typeof listOrdersInput>, "from" | "to" | "customer" | "product">;
 
 // A cursor is a bookmark: the last order shown, plus the person, company and filters it belongs
@@ -63,7 +51,7 @@ const cursorSchema = z.object({
 
 const filterList = (f: Filters) => [f.from ?? null, f.to ?? null, f.customer ?? null, f.product ?? null];
 
-function encodeCursor(tenant: TenantContext, last: OrderRow, filters: Filters): string {
+function encodeCursor(tenant: TenantContext, last: Order, filters: Filters): string {
   const json = JSON.stringify({ owner: tenantObjectName(tenant), date: last.date, orderId: last.orderId, filters: filterList(filters) });
   return Buffer.from(json, "utf8").toString("base64url");
 }
@@ -105,6 +93,18 @@ export const LIST_ORDERS_SQL = `
     LEFT JOIN products p ON p.org_id = i.org_id AND p.product_id = i.product_id
    GROUP BY page.order_id, page.order_date, page.customer
    ORDER BY page.order_date DESC, page.order_id DESC`;
+
+// Apps cut off a long result (Claude at about 150,000 characters), and a table made from half a
+// result breaks. Each order goes out twice, as text for the model and as data for the table, so
+// this keeps a page well below that.
+const MAX_PAGE_CHARACTERS = 50_000;
+
+/** The orders that fit on one page, always at least one. The rest aren't lost: they come on the next page. */
+export function fitPage(orders: Order[]): Order[] {
+  let size = 0;
+  const tooFar = orders.findIndex((order, i) => (size += JSON.stringify(order).length) > MAX_PAGE_CHARACTERS && i > 0);
+  return tooFar === -1 ? orders : orders.slice(0, tooFar);
+}
 
 // ---------- get_sales_summary ----------
 
@@ -161,9 +161,10 @@ export function registerOrderTools(server: McpServer): void {
     {
       title: "List orders",
       description:
-        "List the user's company's orders, newest first, one page at a time, with each order's date, customer, items and total. Filter by date range, customer name or product name. Use this when the user wants to see, find or check individual orders. For totals, use get_sales_summary instead of adding up pages. If nextCursor isn't null there are more orders: show this page first, and fetch the next one only if the user wants it. Money is in Pakistani rupees (PKR).",
+        "List the user's company's orders, newest first, one page at a time, with each order's date, customer, items and total. Filter by date range, customer name or product name. Use this when the user wants to see, find or check individual orders. For totals, use get_sales_summary instead of adding up pages. If nextCursor isn't null there are more orders: show this page first, and fetch the next one only if the user wants it. Many apps also show the result as a table on the screen; there, don't repeat every order in your answer. Money is in Pakistani rupees (PKR).",
       inputSchema: listOrdersInput,
       outputSchema: listOrdersOutput,
+      widget: ORDERS_TABLE_URI,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ limit, cursor, ...filters }, tenant) => {
@@ -183,10 +184,10 @@ export function registerOrderTools(server: McpServer): void {
       return safelyQuery("list_orders", tenant, async () => {
         // One more than the page: if it comes back, there is a next page.
         const values = [...filterList(filters), after?.date ?? null, after?.orderId ?? null, limit + 1];
-        const { rows } = await forTenant(tenant, (db, orgId) => db.query<OrderRow>(LIST_ORDERS_SQL, [orgId, ...values]));
-        const orders = rows.slice(0, limit);
+        const { rows } = await forTenant(tenant, (db, orgId) => db.query<Order>(LIST_ORDERS_SQL, [orgId, ...values]));
+        const orders = fitPage(rows.slice(0, limit));
         const last = orders.at(-1);
-        const nextCursor = rows.length > limit && last ? encodeCursor(tenant, last, filters) : null;
+        const nextCursor = rows.length > orders.length && last ? encodeCursor(tenant, last, filters) : null;
 
         const lines = orders.map((o) => `- ${o.orderId}, ${o.date}, ${o.customer}: ${o.items.join(", ")}. Total ${PKR.format(o.total)}`);
         const text = orders.length

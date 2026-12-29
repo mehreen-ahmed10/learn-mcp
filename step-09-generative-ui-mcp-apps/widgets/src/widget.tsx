@@ -11,20 +11,29 @@ import { createRoot } from "react-dom/client";
 
 type ToolResult = Parameters<NonNullable<App["ontoolresult"]>>[0];
 
+export interface WidgetContext {
+  /** The connection to the app that shows us. */
+  app: App;
+  /** What the model sent to the tool, such as the filters it chose. */
+  input: Record<string, unknown>;
+}
+
 interface WidgetProps<Data> {
   name: string;
   /** Draws the widget, once the tool's data has arrived. */
-  children: (data: Data, app: App) => ReactNode;
+  children: (data: Data, context: WidgetContext) => ReactNode;
 }
 
 function Widget<Data>({ name, children }: WidgetProps<Data>) {
   const [result, setResult] = useState<ToolResult | null>(null);
+  const [input, setInput] = useState<Record<string, unknown>>({});
   const [cancelled, setCancelled] = useState(false);
   const { app, error } = useApp({
     appInfo: { name, version: "1.0.0" },
     capabilities: {},
     // Listen before connecting: the result may arrive the moment we are connected.
     onAppCreated: (created) => {
+      created.ontoolinput = (sent) => setInput(sent.arguments ?? {});
       created.ontoolresult = setResult;
       created.ontoolcancelled = () => setCancelled(true);
     },
@@ -36,7 +45,7 @@ function Widget<Data>({ name, children }: WidgetProps<Data>) {
   if (!app || !result) return <p className="note" role="status">Loading…</p>;
   if (result.isError || !result.structuredContent) return <Problem>{textOf(result) || "Something went wrong. Ask again in the chat."}</Problem>;
   // The server checked this against the tool's output schema before it sent it (Zod, in src/).
-  return children(result.structuredContent as Data, app);
+  return children(result.structuredContent as Data, { app, input });
 }
 
 /** The text part of a tool's result: what the model reads, and where an error says what went wrong. */

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build:widgets": "node scripts/build-widgets.ts",
+    "preview:widgets": "npm run build:widgets && vite widgets --open /preview/",
     "predev": "npm run build:widgets",
     "dev": "cf dev",
     "predeploy": "npm run build:widgets",

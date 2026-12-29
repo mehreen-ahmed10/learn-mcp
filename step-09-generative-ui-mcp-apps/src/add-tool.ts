@@ -8,6 +8,8 @@ interface ToolConfig<Input extends z.ZodObject> {
   inputSchema: Input;
   outputSchema: z.ZodObject;
   annotations: ToolAnnotations;
+  /** The ui:// address of the widget that shows this tool's result (src/widgets.ts). An app without widgets ignores it and shows the text. */
+  widget?: string;
 }
 
 /**
@@ -26,7 +28,9 @@ export function addTool<Input extends z.ZodObject>(
   config: ToolConfig<Input>,
   handler: (input: z.output<Input>, tenant: TenantContext) => Promise<CallToolResult>,
 ): void {
-  server.registerTool(name, { ...config, inputSchema: config.inputSchema.strict() }, async (input, ctx) => {
+  const { widget, ...rest } = config;
+  const _meta = widget ? { ui: { resourceUri: widget } } : undefined; // how MCP Apps links a tool to its screen
+  server.registerTool(name, { ...rest, _meta, inputSchema: config.inputSchema.strict() }, async (input, ctx) => {
     const tenant = tenantFrom(ctx);
     const started = Date.now();
     let outcome = "crashed";
