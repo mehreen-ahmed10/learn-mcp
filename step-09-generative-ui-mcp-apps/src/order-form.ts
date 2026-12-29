@@ -43,7 +43,7 @@ export function registerOrderForm(server: McpServer): void {
     {
       title: "Open the order form",
       description:
-        "Open a form on the screen where the user fills in a new order and saves it themselves. Use this when the user wants to add an order but hasn't said everything, or asks for a form. Pass on whatever they already said, and the form starts with it. This saves nothing: the user presses Save in the form, so don't call create_order for the same order. If the user has already given the customer, every product and every quantity, use create_order instead.",
+        "Open an order form on the screen, where the user fills in a new order and saves it themselves. Use this when the user wants to add an order but the customer, a product or a quantity is missing or unclear, such as \"I need to add an order\" or \"new order for Indus Traders\", or when they ask for a form or want to check the order before it is saved. Pass on whatever they already said, and the form starts with it. This saves nothing: the user presses Save in the form, so don't call create_order for the same order. If they have already given the customer, every product and every quantity, use create_order. To look at orders that exist, use list_orders.",
       inputSchema: orderFormInput,
       outputSchema: orderFormOutput,
       widget: ORDER_FORM_URI,

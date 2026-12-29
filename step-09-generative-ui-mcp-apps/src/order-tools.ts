@@ -140,7 +140,7 @@ export function registerOrderTools(server: McpServer): void {
     {
       title: "List orders",
       description:
-        "List the user's company's orders, newest first, one page at a time, with each order's date, customer, items and total. Filter by date range, customer name or product name. Use this when the user wants to see, find or check individual orders. For totals, use get_sales_summary instead of adding up pages. If nextCursor isn't null there are more orders: show this page first, and fetch the next one only if the user wants it. Many apps also show the result as a table on the screen; there, don't repeat every order in your answer. Money is in Pakistani rupees (PKR).",
+        "Show the user's company's individual orders in a table on the screen, newest first, one page at a time, with each order's customer, date, items and total. Filter by date range, customer name or product name. Use this when the user wants to see, find or check orders themselves, such as \"show me this week's orders\" or \"what did Indus Traders buy?\". For totals, trends or rankings, use get_sales_summary instead of adding up pages. If nextCursor isn't null there are more orders. The user can open the next page in the table, so fetch it yourself only if they ask or if this app shows no table. Don't repeat every order in your answer when the table is on the screen. Money is in Pakistani rupees (PKR).",
       inputSchema: listOrdersInput,
       outputSchema: listOrdersOutput,
       widget: ORDERS_TABLE_URI,
@@ -185,7 +185,7 @@ export function registerOrderTools(server: McpServer): void {
     {
       title: "Summarize sales",
       description:
-        "Total the user's company's sales by month, product or customer, optionally for a date range: revenue, share of revenue, and orders or units for each group, plus totals for the whole period. Use this for questions like \"how were sales by month?\", \"what sells best?\" or \"who are our biggest customers?\". For individual orders, use list_orders. For cities, categories, quiet customers, slow products or price changes, use answer_business_question. Many apps also show the result as a chart on the screen; there, say what stands out and don't repeat every number. Money is in Pakistani rupees (PKR).",
+        "Show the user's company's sales as a bar chart on the screen, with one bar for each month, product or customer, optionally for a date range. It gives each bar's revenue, share, and orders or units, plus totals for the whole period. Use this to compare, rank or follow sales over time, such as \"how were sales by month?\", \"what sells best?\" or \"who are our biggest customers?\". For individual orders, use list_orders. For one single number, such as \"what was our revenue in March?\", or for cities, categories, quiet customers, slow products or price changes, use answer_business_question. Say what stands out, and don't repeat every number when the chart is on the screen. Money is in Pakistani rupees (PKR).",
       inputSchema: summaryInput,
       outputSchema: salesSummaryOutput,
       widget: SALES_CHART_URI,

@@ -16,9 +16,9 @@ export const SALES_CHART_URI = "ui://stockroom/sales-chart-v1.html";
 export const ORDER_FORM_URI = "ui://stockroom/order-form-v1.html";
 
 const WIDGETS = [
-  { name: "Orders table", uri: ORDERS_TABLE_URI, description: "Shows a page of orders as a table.", html: ordersTableHtml },
-  { name: "Sales chart", uri: SALES_CHART_URI, description: "Shows sales by month, product or customer as bars.", html: salesChartHtml },
-  { name: "Order form", uri: ORDER_FORM_URI, description: "Lets the user fill in a new order and save it.", html: orderFormHtml },
+  { name: "Orders table", uri: ORDERS_TABLE_URI, description: "A table of individual orders, one page at a time. list_orders opens it.", html: ordersTableHtml },
+  { name: "Sales chart", uri: SALES_CHART_URI, description: "A bar chart that compares sales by month, product or customer. get_sales_summary opens it.", html: salesChartHtml },
+  { name: "Order form", uri: ORDER_FORM_URI, description: "A form where the user fills in a new order and saves it. open_order_form opens it.", html: orderFormHtml },
 ];
 
 export function registerWidgets(server: McpServer): void {

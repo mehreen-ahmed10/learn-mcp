@@ -137,7 +137,7 @@ export function registerCreateOrder(server: McpServer): void {
     {
       title: "Create an order",
       description:
-        "Record a new order for one of the user's company's existing customers. Use this only when the user asks to add, place or record an order, and you know the customer, each product and each quantity; if any is missing or unclear, ask first. The order number and today's catalog prices are filled in for you. Every call that succeeds creates another order, so never repeat one that worked. If it returns an error, nothing was saved unless the error says otherwise: fix what it names and try again. It can't change or delete orders, or add customers or products. Money is in Pakistani rupees (PKR).",
+        "Record a new order for one of the user's company's existing customers. Use this only when the user asks to add, place or record an order and has given the customer, each product and each quantity. If any of these is missing or unclear, or the user wants to fill it in or check it themselves, use open_order_form instead. Never guess. The order number and today's catalog prices are filled in for you. Every call that succeeds creates another order, so never repeat one that worked. If it returns an error, nothing was saved unless the error says otherwise: fix what it names and try again. It can't change or delete orders, or add customers or products. Money is in Pakistani rupees (PKR).",
       inputSchema: createOrderInput,
       outputSchema: createOrderOutput,
       // It writes (not read-only), only ever adds (not destructive), adds again if repeated

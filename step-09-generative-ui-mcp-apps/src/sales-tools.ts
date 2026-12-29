@@ -302,7 +302,7 @@ export function registerSalesTools(server: McpServer): void {
     {
       title: "Answer a sales question",
       description:
-        "Answer one of ten fixed business questions about the user's company's sales, such as monthly revenue, top products or best customers, optionally for a date range. Use this whenever the user asks about sales, revenue, customers or products; pick the closest question and set from and to for a period like \"last quarter\". It never runs SQL: if no question fits, tell the user which questions it can answer. For totals by month, product or customer, prefer get_sales_summary; for individual orders, use list_orders. Money is in Pakistani rupees (PKR).",
+        "Answer one of ten fixed business questions about the user's company's sales in words, with no chart or table on the screen, optionally for a date range. Use this for one single number, such as total revenue, the number of orders or the average order in a period (question average_order_value), and for sales by city or category, quiet or repeat customers, slow products and price changes. Set from and to for a period like \"last quarter\". To compare or rank months, products or customers, use get_sales_summary, which shows a chart. For individual orders, use list_orders. It never runs SQL: if no question fits, tell the user which questions it can answer. Money is in Pakistani rupees (PKR).",
       inputSchema: answerInput,
       outputSchema: answerOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
