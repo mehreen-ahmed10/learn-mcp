@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Widget preview</title>
+    <style>
+      body { margin: 24px; font: 14px/1.5 system-ui, sans-serif; background: #fff; color: #1a1a1a; }
+      body.dark { background: #1f1f1f; color: #f2f2f2; }
+      form { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+      iframe { display: block; width: 700px; max-width: 100%; border: 1px dashed #888; }
+      pre { white-space: pre-wrap; color: #777; }
+    </style>
+  </head>
+  <body>
+    <form id="choices">
+      <label>Widget <select name="widget"></select></label>
+      <label>State <select name="state"></select></label>
+      <label>Theme <select name="theme"><option>light</option><option>dark</option></select></label>
+      <label>Width <select name="width"><option>700</option><option>340</option></select></label>
+    </form>
+    <main id="stage"></main>
+    <pre id="log"></pre>
+    <script type="module" src="./preview.ts"></script>
+  </body>
+</html>

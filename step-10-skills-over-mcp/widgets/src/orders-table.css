@@ -1,0 +1,79 @@
+/* If a word is too long for the chat, the table scrolls sideways instead of being cut off. */
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+caption {
+  padding-bottom: 8px;
+  text-align: left;
+  color: var(--text-soft);
+}
+
+th,
+td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  color: var(--text-soft);
+  font-weight: 500;
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+th.number,
+td.number {
+  padding-right: 0;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums; /* digits line up */
+}
+
+.date {
+  white-space: nowrap;
+}
+
+/* In a narrow chat, such as on a phone, the date moves under the customer, so the total still fits.
+   Both class names are needed: .below alone, in widget.css, would show the second date everywhere. */
+.below.narrow {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .date {
+    display: none;
+  }
+
+  .below.narrow {
+    display: block;
+  }
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+summary {
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+  color: var(--text-soft);
+}

@@ -1,0 +1,72 @@
+/* The look every widget shares. The app that shows the widget sends its own colours and font as
+   the --color-... and --font-... variables; the second value is ours, for an app that sends none.
+   light-dark() picks the first colour in light mode and the second in dark mode. */
+:root {
+  color-scheme: light dark;
+  --text: var(--color-text-primary, light-dark(#1a1a1a, #f2f2f2));
+  --text-soft: var(--color-text-secondary, light-dark(#5c5c5c, #b5b5b5));
+  --line: var(--color-border-secondary, light-dark(#dcdcdc, #474747));
+  --field: var(--color-border-primary, light-dark(#8a8a8a, #858585));
+  --text-error: var(--color-text-danger, light-dark(#a3180f, #ff9d94));
+}
+
+body {
+  margin: 0;
+  padding: 12px;
+  background: transparent; /* the app's own background shows through */
+  color: var(--text);
+  font: 14px/1.5 var(--font-sans, system-ui, sans-serif);
+}
+
+.note {
+  margin: 0;
+  color: var(--text-soft);
+}
+
+.error {
+  padding-top: 4px;
+  margin: 0;
+  color: var(--text-error);
+}
+
+h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* A second, softer line under a name. */
+.below {
+  display: block;
+  color: var(--text-soft);
+  font-weight: 400;
+}
+
+/* Only for screen readers. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--border-radius-md, 8px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ring-primary, light-dark(#1a66d1, #82b4ff));
+  outline-offset: 2px;
+}

@@ -1,0 +1,95 @@
+:root {
+  /* One colour is enough, because every bar means the same thing. Each is checked for contrast on its background. */
+  --bar: light-dark(#257de0, #338ced);
+}
+
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 12px 0;
+}
+
+dt {
+  color: var(--text-soft);
+}
+
+dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+table {
+  width: 100%;
+  margin-bottom: 8px;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 6px 12px 6px 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+thead th {
+  border-bottom: 1px solid var(--line);
+  color: var(--text-soft);
+  font-weight: 500;
+}
+
+tbody th {
+  max-width: 220px;
+  font-weight: 500;
+}
+
+td.wide {
+  width: 45%;
+}
+
+tbody tr:hover {
+  background: var(--color-background-secondary, light-dark(#f3f3f3, #2c2c2c));
+}
+
+th.number,
+td.number {
+  padding-right: 0;
+  padding-left: 12px;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* All bars start at the same line on the left, or their lengths couldn't be compared. */
+.bar {
+  display: block;
+  min-width: 2px;
+  height: 16px;
+  border-radius: 0 4px 4px 0;
+  background: var(--bar);
+}
+
+.narrow {
+  display: none;
+}
+
+/* In a narrow chat, the bar moves under the name. */
+@media (max-width: 480px) {
+  .wide {
+    display: none;
+  }
+
+  .narrow {
+    display: block;
+    padding-top: 4px;
+  }
+
+  .narrow .bar {
+    height: 8px;
+  }
+
+  tbody th {
+    width: 50%;
+  }
+}

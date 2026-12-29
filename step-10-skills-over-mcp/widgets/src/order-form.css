@@ -1,0 +1,95 @@
+fieldset {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  min-width: 0;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+}
+
+.top,
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 12px;
+  width: 100%;
+}
+
+.line {
+  grid-template-columns: minmax(0, 1fr) 90px 90px auto;
+  align-items: end;
+}
+
+label {
+  color: var(--text-soft);
+}
+
+input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--field);
+  border-radius: var(--border-radius-md, 8px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+
+output {
+  align-self: end;
+  padding: 7px 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  margin: 12px 0;
+}
+
+.total strong {
+  font-size: 18px;
+}
+
+.main {
+  margin-top: 8px;
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--color-text-inverse, light-dark(#ffffff, #1a1a1a));
+  font-weight: 600;
+}
+
+.error {
+  white-space: pre-line; /* the server puts each problem on its own line */
+}
+
+ul {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* In a narrow chat, the product gets a line of its own. */
+@media (max-width: 480px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .line {
+    grid-template-columns: 90px minmax(0, 1fr) auto;
+  }
+
+  .line label:first-child {
+    grid-column: 1 / -1;
+  }
+}
