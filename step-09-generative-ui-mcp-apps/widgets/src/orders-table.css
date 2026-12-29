@@ -43,8 +43,9 @@ td.number {
   white-space: nowrap;
 }
 
-/* In a narrow chat, such as on a phone, the date moves under the customer, so the total still fits. */
-.narrow {
+/* In a narrow chat, such as on a phone, the date moves under the customer, so the total still fits.
+   Both class names are needed: .below alone, in widget.css, would show the second date everywhere. */
+.below.narrow {
   display: none;
 }
 
@@ -53,7 +54,7 @@ td.number {
     display: none;
   }
 
-  .narrow {
+  .below.narrow {
     display: block;
   }
 }

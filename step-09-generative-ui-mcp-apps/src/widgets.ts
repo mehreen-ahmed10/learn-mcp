@@ -11,7 +11,7 @@ import salesChartHtml from "../widgets/dist/sales-chart.html?raw";
 
 // The address ends in a version because an app may keep its copy of a page. When you change a
 // widget that is already live, raise its version, so that the apps fetch the new one.
-export const ORDERS_TABLE_URI = "ui://stockroom/orders-table-v1.html";
+export const ORDERS_TABLE_URI = "ui://stockroom/orders-table-v2.html";
 export const SALES_CHART_URI = "ui://stockroom/sales-chart-v1.html";
 export const ORDER_FORM_URI = "ui://stockroom/order-form-v1.html";
 
