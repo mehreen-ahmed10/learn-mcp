@@ -1,0 +1,25 @@
+{
+  "passMarks": {
+    "@cf/baai/bge-m3": { "found": 10, "abstained": 2, "productCodes": 3 },
+    "test-words-v1": { "found": 10, "abstained": 2, "productCodes": 3 }
+  },
+  "questions": [
+    { "company": "distributor", "question": "Can I give a brand new customer 15% off?", "expect": "discounts:5" },
+    { "company": "distributor", "question": "Who has to say yes to a 20% discount?", "expect": "discounts:4" },
+    { "company": "distributor", "question": "A customer opened a bag of rice and doesn't like it. Can they send it back?", "expect": "returns:4" },
+    { "company": "distributor", "question": "How long do shops have to settle a bill?", "expect": "credit-terms:3" },
+    { "company": "distributor", "question": "A customer still hasn't paid and wants to order more. What do I do?", "expect": "credit-terms:6" },
+    { "company": "distributor", "question": "Do we deliver on Sundays?", "expect": "abstain" },
+    { "company": "retailer", "question": "Do first-time shoppers get money off?", "expect": "discounts:5" },
+    { "company": "retailer", "question": "The customer lost the receipt. Can they still bring it back?", "expect": "returns:5" },
+    { "company": "retailer", "question": "Someone wants to return a carton of mango juice they bought yesterday.", "expect": "returns:6" },
+    { "company": "retailer", "question": "When does a business have to pay its bill?", "expect": "credit-terms:4" },
+    { "company": "retailer", "question": "Can I take another 5% off something that's already reduced?", "expect": "discounts:7" },
+    { "company": "retailer", "question": "What is the capital of France?", "expect": "abstain" }
+  ],
+  "productCodes": [
+    { "question": "Which product comes in the 475g pack?", "expect": "Black Tea 475g" },
+    { "question": "Is the 800g one in the catalog?", "expect": "Iodised Salt 800g" },
+    { "question": "Find the 500ml bottle", "expect": "Dish Soap 500ml" }
+  ]
+}
