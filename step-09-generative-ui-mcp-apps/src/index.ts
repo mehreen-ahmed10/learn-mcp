@@ -6,6 +6,7 @@ import { createAuth } from "./auth/auth";
 import { acceptInvitationPage, chooseCompanyPage, consentPage, signInPage } from "./auth/pages";
 import { resolveTenant, withTenant } from "./tenant";
 import { registerTools } from "./tools";
+import { registerWidgets } from "./widgets";
 
 // Created once per Worker instance, when it starts. It holds no request data, so sharing it is safe.
 // It answers on /mcp (the handler's default route) over Streamable HTTP.
@@ -16,6 +17,7 @@ const handler = createMcpHandler(() => {
   // The notes tools, note:// resources and summarize_notes prompt of steps 2 to 4 are gone:
   // this server now answers from sales data.
   registerTools(server, env.AUTH_DB, { adapter: async () => (await auth.$context).adapter, baseURL: env.BETTER_AUTH_URL });
+  registerWidgets(server);
   return server;
 });
 

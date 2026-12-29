@@ -151,13 +151,28 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
       expect((asMe.structuredContent as { orders: { customer: string }[] }).orders.map((o) => o.customer)).toEqual([me.data.customer, me.data.customer]);
     });
 
-    it("through resources and prompts: none are offered, and guessed ones don't open", async () => {
-      // Steps 2 to 4 had notes. If a later step adds a resource or a prompt, this fails: attack it here.
-      for (const [method, field] of [["resources/list", "resources"], ["resources/templates/list", "resourceTemplates"], ["prompts/list", "prompts"]] as const) {
+    it("through the widgets: both companies get the very same pages, with nobody's data in them", async () => {
+      type Pages = { result: { resources: { uri: string }[] } };
+      const [mine, theirs] = await Promise.all([me, them].map(async (who) => (await callMcp(1, "resources/list", {}, who.token)) as Pages));
+      expect(mine).toEqual(theirs);
+      // The widgets are the only resources. If a later step adds another kind, this fails: attack it here.
+      expect(mine!.result.resources.map((r) => r.uri).filter((uri) => !uri.startsWith("ui://stockroom/"))).toEqual([]);
+      expect(mine!.result.resources.length).toBeGreaterThan(0);
+      for (const { uri } of mine!.result.resources) {
+        const [asMe, asThem] = await Promise.all([me, them].map((who) => callMcp(1, "resources/read", { uri }, who.token)));
+        expect(asMe, uri).toHaveProperty("result");
+        expect(JSON.stringify(asMe) === JSON.stringify(asThem), `${uri} is the same for both`).toBe(true);
+        expect(leaked(them, asMe, { uri }), uri).toEqual([]);
+      }
+    });
+
+    it("through resource templates and prompts: none are offered, and guessed ones don't open", async () => {
+      // Steps 2 to 4 had notes. If a later step adds a template or a prompt, this fails: attack it here.
+      for (const [method, field] of [["resources/templates/list", "resourceTemplates"], ["prompts/list", "prompts"]] as const) {
         const reply = (await callMcp(1, method, {}, me.token)) as { result?: Record<string, unknown[]> };
         expect(reply.result?.[field] ?? [], method).toEqual([]);
       }
-      const uris = ["note://1", `note://${them.orgId}/1`, `org://${them.orgId}/settings`, `kv://org:${them.orgId}:settings`, `order://${them.data.order}`, `skill://${them.orgId}/index`, `ui://orders/${them.data.order}`];
+      const uris = ["note://1", `note://${them.orgId}/1`, `org://${them.orgId}/settings`, `kv://org:${them.orgId}:settings`, `order://${them.data.order}`, `skill://${them.orgId}/index`, `ui://orders/${them.data.order}`, `ui://stockroom/orders-table-v1.html?org=${them.orgId}`];
       const guesses = [...uris.map((uri) => ["resources/read", { uri }] as const), ["prompts/get", { name: "summarize_notes", arguments: { org_id: them.orgId } }] as const];
       for (const [method, params] of guesses) {
         const reply = await callMcp(1, method, params, me.token);
