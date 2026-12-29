@@ -4,6 +4,7 @@ import { addTool } from "./add-tool";
 import { registerCompanyTools } from "./company-tools";
 import { registerCreateOrder } from "./create-order";
 import { registerMemberTools, type MemberToolsOptions } from "./member-tools";
+import { registerOrderForm } from "./order-form";
 import { registerOrderTools } from "./order-tools";
 import { registerPolicyTools } from "./policy-tools";
 import { registerSalesTools } from "./sales-tools";
@@ -18,7 +19,7 @@ import { adminsOnly, safely } from "./tool-helpers";
 // This file holds the account tools (who_am_i, list_company_members), which read the
 // sign-in database (D1). member-tools.ts invites and removes people, company-tools.ts has the
 // company's settings, and the sales tools, which read Neon, are in sales-tools.ts,
-// order-tools.ts and create-order.ts. search-tools.ts searches the policies and products by meaning,
+// order-tools.ts, create-order.ts and order-form.ts. search-tools.ts searches the policies and products by meaning,
 // and policy-tools.ts adds a policy.
 
 // A company in this step has a handful of people; this cap keeps the reply small if not.
@@ -116,6 +117,7 @@ export function registerTools(server: McpServer, authDb: D1Database, members: Me
   registerSalesTools(server);
   registerOrderTools(server);
   registerCreateOrder(server);
+  registerOrderForm(server);
   registerSearchTools(server);
   registerPolicyTools(server);
 }

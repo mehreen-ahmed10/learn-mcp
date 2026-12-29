@@ -52,6 +52,7 @@ const attacks = (me: Company, them: Company): Record<string, Args[]> => {
     // Theirs has this same name. Saving mine must replace mine, with the same rule, and not theirs.
     add_policy_document: [{ document_id: "returns", text: `# Returns\n1. ${me.data.rule}` }],
     find_products: [{ looking_for: "a lamp or basket shaped like a falcon or heron" }, { looking_for: product }, { looking_for: them.data.description }],
+    open_order_form: [{}, { customer, items: [{ product, quantity: 1 }] }],
     create_order: [
       { customer, items: [{ product: me.data.product, quantity: 1 }] },
       { customer: customerEmail, items: [{ product: me.data.product, quantity: 1 }] },
@@ -105,7 +106,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
       them = companies[victim];
     });
     const context = (who: Company): TenantContext => ({ orgId: who.orgId, userId: who.userId, requestId: "attack", role: "admin", tier: who.tier, database: who.binding });
-    const READS = ["get_company_settings", "describe_schema", "answer_business_question", "get_sales_summary", "list_orders", "compare_designs", "search_sales_policy", "find_products"];
+    const READS = ["get_company_settings", "describe_schema", "answer_business_question", "get_sales_summary", "list_orders", "compare_designs", "search_sales_policy", "find_products", "open_order_form"];
     // compare_designs shows the shared demo spreadsheet on purpose. It holds neither company's names.
     const reads = () => Object.entries(attacks(me, them)).filter(([tool]) => READS.includes(tool)).flatMap(([tool, calls]) => calls.map((args) => [tool, args] as const));
 

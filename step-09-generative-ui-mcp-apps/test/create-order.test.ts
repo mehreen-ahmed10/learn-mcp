@@ -103,6 +103,24 @@ describe.skipIf(!env.TEST_OWNER_URL)("create_order", () => {
     expect((await create({ customer: "SECOND@indus.example", items: [OIL] }, who)).customerEmail).toBe("second@indus.example");
   });
 
+  it("the order form opens with what the user said, saves nothing, and gives names that create_order accepts", async () => {
+    type Form = { customers: { name: string; email: string | null }[]; products: { name: string; price: number }[]; draft: object };
+    const who = await newCompany("Maryam");
+    await asOwner((db) => db.query("INSERT INTO customers (org_id, customer_id, name, email, city) VALUES ($1, 900, 'indus traders', 'second@indus.example', 'Multan')", [who.orgId]));
+    const before = await counts(who.orgId);
+    const result = await callTool("open_order_form", { customer: "Indus", items: [{ product: "Ghee 1kg" }], order_date: "2026-12-20" }, 1, who.token);
+    const form = result.structuredContent as Form;
+    expect(form.draft).toEqual({ customer: "Indus", items: [{ product: "Ghee 1kg", quantity: null }], date: "2026-12-20" });
+    expect(form.products).toContainEqual({ name: "Cooking Oil 1L", price: 620 });
+    expect(await counts(who.orgId)).toEqual(before);
+
+    // Only the two customers who share a name come with an email. That email picks the right one.
+    expect(form.customers).toHaveLength(13);
+    const twins = form.customers.filter((c) => c.email !== null);
+    expect(twins.map((c) => c.name.toLowerCase())).toEqual(["indus traders", "indus traders"]);
+    for (const { email } of twins) expect((await create({ customer: email, items: [OIL] }, who)).customerEmail).toBe(email);
+  });
+
   it.each([
     ["no items", { items: [] }, "at least one item"],
     ["a quantity of zero", { items: [{ product: "Ghee 1kg", quantity: 0 }] }, "at least 1"],

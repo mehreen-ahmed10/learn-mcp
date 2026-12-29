@@ -1,7 +1,9 @@
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 // Made by npm run build:widgets. If this import fails, run that first.
+import orderFormHtml from "../widgets/dist/order-form.html?raw";
 import ordersTableHtml from "../widgets/dist/orders-table.html?raw";
+import salesChartHtml from "../widgets/dist/sales-chart.html?raw";
 
 // The widgets: web pages that Claude, ChatGPT and other apps show inside the chat (MCP Apps).
 // A page is the same for every company and holds no data. The data comes only with a tool's
@@ -10,9 +12,13 @@ import ordersTableHtml from "../widgets/dist/orders-table.html?raw";
 // The address ends in a version because an app may keep its copy of a page. When you change a
 // widget that is already live, raise its version, so that the apps fetch the new one.
 export const ORDERS_TABLE_URI = "ui://stockroom/orders-table-v1.html";
+export const SALES_CHART_URI = "ui://stockroom/sales-chart-v1.html";
+export const ORDER_FORM_URI = "ui://stockroom/order-form-v1.html";
 
 const WIDGETS = [
   { name: "Orders table", uri: ORDERS_TABLE_URI, description: "Shows a page of orders as a table.", html: ordersTableHtml },
+  { name: "Sales chart", uri: SALES_CHART_URI, description: "Shows sales by month, product or customer as bars.", html: salesChartHtml },
+  { name: "Order form", uri: ORDER_FORM_URI, description: "Lets the user fill in a new order and save it.", html: orderFormHtml },
 ];
 
 export function registerWidgets(server: McpServer): void {

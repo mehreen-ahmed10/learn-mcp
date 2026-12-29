@@ -2,6 +2,8 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { CommitUnknownError, type Db } from "./db";
 import { addTool } from "./add-tool";
+import { NOT_SAVED } from "./order-outcome";
+import { createOrderOutput, type SavedOrder } from "./results";
 import { forTenant } from "./tenant";
 import { isoDate, logFailure, toolError } from "./tool-helpers";
 
@@ -11,7 +13,7 @@ import { isoDate, logFailure, toolError } from "./tool-helpers";
 
 // Stockroom's customers sell in Pakistan, so "today" is their date, not UTC's.
 const TIME_ZONE = "Asia/Karachi";
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date());
+export const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date());
 
 // strictObject refuses any field that isn't listed. If the model sends a unit_price or an
 // org_id, it is told so, instead of believing it was used.
@@ -40,17 +42,7 @@ const createOrderInput = z.strictObject({
   order_date: isoDate.optional().describe("The day the order was placed, like 2026-03-31. Leave it out for today. It can't be in the future."),
 });
 
-const createOrderOutput = z.object({
-  orderId: z.string().describe("The new order's number."),
-  date: z.string(),
-  customer: z.string(),
-  customerEmail: z.string(),
-  items: z.array(z.object({ product: z.string(), quantity: z.number(), unitPrice: z.number(), lineTotal: z.number() })),
-  total: z.number().describe("In PKR."),
-});
-
 type NewOrder = z.infer<typeof createOrderInput>;
-type SavedOrder = z.infer<typeof createOrderOutput>;
 
 /** Something the user can put right. Its message is written for the model, and thrown so the transaction is undone. */
 class OrderProblem extends Error {}
@@ -155,11 +147,11 @@ export function registerCreateOrder(server: McpServer): void {
     async (order, tenant) => {
       const names = order.items.map((item) => item.product.toLowerCase());
       const repeated = order.items.find((item, i) => names.indexOf(item.product.toLowerCase()) !== i);
-      if (repeated) return toolError(`The order was not saved. "${repeated.product}" is listed more than once. List each product once, with the full quantity.`);
+      if (repeated) return toolError(`${NOT_SAVED}. "${repeated.product}" is listed more than once. List each product once, with the full quantity.`);
 
       const date = order.order_date ?? today();
-      if (date > today()) return toolError(`The order was not saved. order_date (${date}) is in the future; today is ${today()}. Check the date with the user.`);
-      if (date < "2000-01-01") return toolError(`The order was not saved. order_date (${date}) is too long ago to be right. Check the year with the user.`);
+      if (date > today()) return toolError(`${NOT_SAVED}. order_date (${date}) is in the future; today is ${today()}. Check the date with the user.`);
+      if (date < "2000-01-01") return toolError(`${NOT_SAVED}. order_date (${date}) is too long ago to be right. Check the year with the user.`);
 
       try {
         const saved = await forTenant(tenant, (db, orgId) => saveOrder(db, orgId, order, date));
@@ -167,12 +159,12 @@ export function registerCreateOrder(server: McpServer): void {
         const text = `Created order ${saved.orderId} for ${saved.customer} (${saved.customerEmail}), dated ${saved.date} (PKR):\n${lines.join("\n")}\nTotal ${saved.total}`;
         return { content: [{ type: "text" as const, text }], structuredContent: saved };
       } catch (error) {
-        if (error instanceof OrderProblem) return toolError(`The order was not saved.\n${error.message}`);
+        if (error instanceof OrderProblem) return toolError(`${NOT_SAVED}.\n${error.message}`);
         logFailure("create_order", tenant, error);
         if (error instanceof CommitUnknownError) {
           return toolError("The connection dropped while saving, so the order may or may not exist. Don't try again yet: use list_orders to look for it, and create it only if it isn't there.");
         }
-        return toolError("The order was not saved, because the sales database had a problem. Try again in a moment; if it keeps failing, tell the user the sales database is having trouble.");
+        return toolError(`${NOT_SAVED}, because the sales database had a problem. Try again in a moment; if it keeps failing, tell the user the sales database is having trouble.`);
       }
     },
   );

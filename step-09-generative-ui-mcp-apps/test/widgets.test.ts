@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { fitPage } from "../src/order-tools";
-import { ORDERS_TABLE_URI } from "../src/widgets";
+import { ORDER_FORM_URI, ORDERS_TABLE_URI, SALES_CHART_URI } from "../src/widgets";
 import { callMcp, postMcp } from "./mcp-client";
 
 type Listed = { result: { resources: { uri: string; mimeType?: string }[] } };
 type Read = { result: { contents: { uri: string; mimeType: string; text: string }[] } };
 
-const WIDGETS = [ORDERS_TABLE_URI];
+const WIDGETS = [ORDERS_TABLE_URI, SALES_CHART_URI, ORDER_FORM_URI];
 
 describe("the widgets", () => {
   it("lists exactly these ui:// pages", async () => {
@@ -26,11 +26,11 @@ describe("the widgets", () => {
     expect(page!.text).not.toContain("window.openai");
   });
 
-  it("links list_orders to the orders table, and no other tool to a page that isn't there", async () => {
+  it("links each tool to its own widget, and no other tool to any", async () => {
     type Tools = { result: { tools: { name: string; _meta?: { ui?: { resourceUri?: string } } }[] } };
     const { result } = (await callMcp(3, "tools/list", {})) as Tools;
     const linked = Object.fromEntries(result.tools.flatMap((t) => (t._meta?.ui?.resourceUri ? [[t.name, t._meta.ui.resourceUri]] : [])));
-    expect(linked).toEqual({ list_orders: ORDERS_TABLE_URI });
+    expect(linked).toEqual({ list_orders: ORDERS_TABLE_URI, get_sales_summary: SALES_CHART_URI, open_order_form: ORDER_FORM_URI });
   });
 
   it("asks for a sign-in before it serves a page", async () => {

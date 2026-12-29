@@ -53,6 +53,15 @@ export function textOf(result: Pick<ToolResult, "content">): string {
   return (result.content ?? []).map((part) => (part.type === "text" ? part.text : "")).join("\n").trim();
 }
 
+/**
+ * Tells the model what the user did in the widget, without a message in the chat. It is a help, not
+ * a must: an app that can't do it still has the widget.
+ */
+export async function tellModel(app: App, text: string): Promise<void> {
+  if (!app.getHostCapabilities()?.updateModelContext) return;
+  await app.updateModelContext({ content: [{ type: "text", text }] }).catch(() => {});
+}
+
 export function Problem({ children }: { children: ReactNode }) {
   return <p className="error" role="alert">{children}</p>;
 }

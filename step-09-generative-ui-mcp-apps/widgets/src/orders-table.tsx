@@ -1,14 +1,12 @@
 import "./orders-table.css";
 import { useState } from "react";
 import type { Order, OrdersPage } from "../../src/results";
-import { Problem, showWidget, textOf, type WidgetContext } from "./widget";
+import { money, showDay } from "./format";
+import { Problem, showWidget, tellModel, textOf, type WidgetContext } from "./widget";
 
 // The orders table: shows a page of list_orders, and gets the next page when the user asks.
 // Everything from the database is drawn as {text}, which React never runs as code, so a customer
 // called "<script>…" is only a strange name (never use dangerouslySetInnerHTML here).
-
-const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2, trailingZeroDisplay: "stripIfInteger" });
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** More items than this are folded away, so that one long order doesn't fill the screen. */
 const ITEMS_SHOWN = 3;
@@ -32,10 +30,8 @@ function OrdersTable({ first, context: { app, input } }: { first: OrdersPage; co
       setPages([...pages, result.structuredContent as OrdersPage]);
       setShown(shown + 1);
       // The model saw page 1 only. Tell it what the user is looking at now, so that "what is in the
-      // third one?" still works. It is a help, not a must: an app without it still has the table.
-      if (app.getHostCapabilities()?.updateModelContext) {
-        await app.updateModelContext({ content: [{ type: "text", text: `The user opened page ${shown + 2} of the orders table:\n${textOf(result)}` }] }).catch(() => {});
-      }
+      // third one?" still works.
+      await tellModel(app, `The user opened page ${shown + 2} of the orders table:\n${textOf(result)}`);
     } catch {
       setProblem("The next page didn't arrive. Try again, or ask for it in the chat.");
     } finally {
@@ -65,11 +61,11 @@ function OrdersTable({ first, context: { app, input } }: { first: OrdersPage; co
                 <th scope="row">
                   {order.customer}
                   <span className="below">{order.orderId}</span>
-                  <span className="below narrow">{day.format(new Date(order.date))}</span>
+                  <span className="below narrow">{showDay(order.date)}</span>
                 </th>
-                <td className="date">{day.format(new Date(order.date))}</td>
+                <td className="date">{showDay(order.date)}</td>
                 <td><Items items={order.items} /></td>
-                <td className="number">{money.format(order.total)}</td>
+                <td className="number">{money(order.total)}</td>
               </tr>
             ))}
           </tbody>

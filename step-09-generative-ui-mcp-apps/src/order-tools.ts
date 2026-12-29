@@ -1,11 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { addTool } from "./add-tool";
-import { listOrdersOutput, type Order } from "./results";
+import { listOrdersOutput, salesSummaryOutput, type Order, type SalesSummary } from "./results";
 import { BUSINESS_QUESTIONS } from "./sales-queries";
 import { forTenant, tenantObjectName, type TenantContext } from "./tenant";
 import { isoDate, safelyQuery, toolError, wrongWayRound } from "./tool-helpers";
-import { ORDERS_TABLE_URI } from "./widgets";
+import { ORDERS_TABLE_URI, SALES_CHART_URI } from "./widgets";
 
 // Tools a company's staff use every day: page through orders, and total up sales.
 // A model has limited room to read, so both return a small page or summary, never a whole table.
@@ -131,27 +131,6 @@ const summaryInput = z.object({
     .describe("The most groups to return, 1 to 50. Defaults to 20. The totals always cover every order in the period."),
 });
 
-const summaryOutput = z.object({
-  groupBy: z.enum(["month", "product", "customer"]),
-  from: z.string().nullable(),
-  to: z.string().nullable(),
-  totals: z
-    .object({ orders: z.number(), revenue: z.number(), averageOrderValue: z.number() })
-    .describe("Every order in the period, including groups not shown. Money is in PKR."),
-  groups: z.array(
-    z.object({
-      name: z.string().describe("The month (like 2026-03), product or customer."),
-      revenue: z.number().describe("In PKR."),
-      percentOfRevenue: z.number().describe("This group's share of the period's revenue."),
-      orders: z.number().optional().describe("Number of orders, for months and customers."),
-      units: z.number().optional().describe("Units sold, for products."),
-    }),
-  ),
-  moreGroups: z.boolean().describe("True when there are more groups than limit allowed."),
-});
-
-type Summary = z.infer<typeof summaryOutput>;
-
 // ---------- registration ----------
 
 export function registerOrderTools(server: McpServer): void {
@@ -206,9 +185,10 @@ export function registerOrderTools(server: McpServer): void {
     {
       title: "Summarize sales",
       description:
-        "Total the user's company's sales by month, product or customer, optionally for a date range: revenue, share of revenue, and orders or units for each group, plus totals for the whole period. Use this for questions like \"how were sales by month?\", \"what sells best?\" or \"who are our biggest customers?\". For individual orders, use list_orders. For cities, categories, quiet customers, slow products or price changes, use answer_business_question. Money is in Pakistani rupees (PKR).",
+        "Total the user's company's sales by month, product or customer, optionally for a date range: revenue, share of revenue, and orders or units for each group, plus totals for the whole period. Use this for questions like \"how were sales by month?\", \"what sells best?\" or \"who are our biggest customers?\". For individual orders, use list_orders. For cities, categories, quiet customers, slow products or price changes, use answer_business_question. Many apps also show the result as a chart on the screen; there, say what stands out and don't repeat every number. Money is in Pakistani rupees (PKR).",
       inputSchema: summaryInput,
-      outputSchema: summaryOutput,
+      outputSchema: salesSummaryOutput,
+      widget: SALES_CHART_URI,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ group_by, from, to, limit }, tenant) => {
@@ -222,7 +202,7 @@ export function registerOrderTools(server: McpServer): void {
         }));
 
         const totals = { orders: all?.orders ?? 0, revenue: all?.revenue ?? 0, averageOrderValue: all?.average_order_value ?? 0 };
-        const groups: Summary["groups"] = grouped.slice(0, limit).map((r) => ({
+        const groups: SalesSummary["groups"] = grouped.slice(0, limit).map((r) => ({
           name: String(r[label]),
           revenue: Number(r.revenue),
           percentOfRevenue: totals.revenue ? Math.round((1000 * Number(r.revenue)) / totals.revenue) / 10 : 0,
@@ -230,7 +210,7 @@ export function registerOrderTools(server: McpServer): void {
           ...(r.units === undefined ? {} : { units: Number(r.units) }),
         }));
         const moreGroups = grouped.length > limit;
-        const summary: Summary = { groupBy: group_by, from: from ?? null, to: to ?? null, totals, groups, moreGroups };
+        const summary: SalesSummary = { groupBy: group_by, from: from ?? null, to: to ?? null, totals, groups, moreGroups };
 
         const when = from || to ? ` from ${from ?? "the first order"} to ${to ?? "the latest order"}` : "";
         const lines = groups.map((g) => {

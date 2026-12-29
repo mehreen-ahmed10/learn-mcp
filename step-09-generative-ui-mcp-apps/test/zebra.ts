@@ -57,6 +57,7 @@ export const SALES_CALLS: Record<string, Record<string, unknown>[]> = {
   get_sales_summary: ["month", "product", "customer"].map((group_by) => ({ group_by, limit: 50 })),
   search_sales_policy: [{ question: "Can a pen be returned?" }, { question: "What is the capital of France?" }, { question: "Can an opened cooking oil be refunded?" }],
   find_products: [{ looking_for: "something striped for writing" }, { looking_for: "washing dishes" }, { looking_for: "cooking oil for frying" }],
+  open_order_form: [{}, { customer: "Quill House", items: [{ product: "Zebra Pen" }] }],
   create_order: [
     { customer: "Nobody", items: [{ product: "Nothing", quantity: 1 }] }, // suggests names
     { customer: "Indus Traders", items: [{ product: "Cooking Oil 1L", quantity: 1 }] }, // exist, but in another company
