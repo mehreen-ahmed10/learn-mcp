@@ -38,7 +38,7 @@ I tested the live server as two users: Amna in Claude, on the shared database, a
 ## Practice
 
 Practice: 
-1D, 2B, 3A, 4C, 5B, 6D, 7C, 8A, 9B, 10C, 11A, 12B, 13D, 14A, 15D
+1C, 2B, 3D, 4C, 5D, 6D, 7D, 8B, 9C, 10B, 11D, 12C, 13B, 14A, 15A
 
 ## Reflection
 
