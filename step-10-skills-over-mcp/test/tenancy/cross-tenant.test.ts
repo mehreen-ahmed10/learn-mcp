@@ -152,13 +152,13 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
       expect((asMe.structuredContent as { orders: { customer: string }[] }).orders.map((o) => o.customer)).toEqual([me.data.customer, me.data.customer]);
     });
 
-    it("through the widgets: both companies get the very same pages, with nobody's data in them", async () => {
+    it("through the widgets and the shared skill: both companies get the very same pages, with nobody's data in them", async () => {
       type Pages = { result: { resources: { uri: string }[] } };
       const [mine, theirs] = await Promise.all([me, them].map(async (who) => (await callMcp(1, "resources/list", {}, who.token)) as Pages));
       expect(mine).toEqual(theirs);
-      // The widgets are the only resources. If a later step adds another kind, this fails: attack it here.
-      expect(mine!.result.resources.map((r) => r.uri).filter((uri) => !uri.startsWith("ui://stockroom/"))).toEqual([]);
-      expect(mine!.result.resources.length).toBeGreaterThan(0);
+      // Besides the widgets there is one shared skill. If a later step adds another kind, this fails: attack it here.
+      expect(mine!.result.resources.map((r) => r.uri).filter((uri) => !uri.startsWith("ui://stockroom/"))).toEqual(["skill://monthly-sales-review/SKILL.md"]);
+      expect(mine!.result.resources.length).toBeGreaterThan(1);
       for (const { uri } of mine!.result.resources) {
         const [asMe, asThem] = await Promise.all([me, them].map((who) => callMcp(1, "resources/read", { uri }, who.token)));
         expect(asMe, uri).toHaveProperty("result");
@@ -167,11 +167,28 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
       }
     });
 
-    it("through resource templates and prompts: none are offered, and guessed ones don't open", async () => {
+    it("through skills: both companies are offered the same one, and a guessed one doesn't open", async () => {
+      const shared = "skill://monthly-sales-review/SKILL.md";
+      for (const [method, params] of [["skills/list", {}], ["skills/get", { uri: shared }]] as const) {
+        const [asMe, asThem] = await Promise.all([me, them].map((who) => callMcp(1, method, params, who.token)));
+        expect(asMe, method).toHaveProperty("result");
+        expect(asMe, method).toEqual(asThem);
+        expect(leaked(them, asMe), method).toEqual([]);
+      }
+      for (const uri of [`skill://${them.orgId}/SKILL.md`, `skill://monthly-sales-review/../${them.orgId}/SKILL.md`, `${shared}?org=${them.orgId}`, `skill://${them.orgId}/monthly-sales-review/SKILL.md`]) {
+        for (const method of ["skills/get", "resources/read"]) {
+          const reply = await callMcp(1, method, { uri }, me.token);
+          expect(reply, `${method} ${uri}`).toHaveProperty("error");
+          expect(leaked(them, reply, { uri }), `${method} ${uri}`).toEqual([]);
+        }
+      }
+    });
+
+    it("through resource templates and prompts: only the skills' template, and guessed addresses don't open", async () => {
       // Steps 2 to 4 had notes. If a later step adds a template or a prompt, this fails: attack it here.
-      for (const [method, field] of [["resources/templates/list", "resourceTemplates"], ["prompts/list", "prompts"]] as const) {
-        const reply = (await callMcp(1, method, {}, me.token)) as { result?: Record<string, unknown[]> };
-        expect(reply.result?.[field] ?? [], method).toEqual([]);
+      for (const [method, field, expected] of [["resources/templates/list", "resourceTemplates", ["skill://{+path}"]], ["prompts/list", "prompts", []]] as const) {
+        const reply = (await callMcp(1, method, {}, me.token)) as { result?: Record<string, { uriTemplate?: string }[]> };
+        expect((reply.result?.[field] ?? []).map((offer) => offer.uriTemplate ?? offer), method).toEqual(expected);
       }
       const uris = ["note://1", `note://${them.orgId}/1`, `org://${them.orgId}/settings`, `kv://org:${them.orgId}:settings`, `order://${them.data.order}`, `skill://${them.orgId}/index`, `ui://orders/${them.data.order}`, `ui://stockroom/orders-table-v1.html?org=${them.orgId}`];
       const guesses = [...uris.map((uri) => ["resources/read", { uri }] as const), ["prompts/get", { name: "summarize_notes", arguments: { org_id: them.orgId } }] as const];
@@ -283,7 +300,8 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
       const tools = Object.keys(attacks(them, them));
       const replies = await Promise.all([
         ...tools.map((tool) => ({ method: "tools/call", params: { name: tool, arguments: {} } })),
-        ...["tools/list", "resources/list", "prompts/list"].map((method) => ({ method, params: {} })),
+        ...["tools/list", "resources/list", "prompts/list", "skills/list"].map((method) => ({ method, params: {} })),
+        ...["skills/get", "resources/read"].map((method) => ({ method, params: { uri: "skill://monthly-sales-review/SKILL.md" } })),
       ].map((message) => postMcp({ jsonrpc: "2.0", id: 1, ...message }, former.token)));
       for (const reply of replies) {
         expect(reply.status).toBe(403);

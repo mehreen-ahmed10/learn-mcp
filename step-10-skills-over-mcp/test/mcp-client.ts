@@ -25,11 +25,11 @@ export async function readReply(response: Response): Promise<unknown> {
 }
 
 // The raw HTTP call, for tests that check the status code itself. No token: no header.
-export function postMcp(message: unknown, token?: string): Promise<Response> {
-  return exports.default.fetch(mcpRequest(message, token));
+export function postMcp(message: unknown, token?: string, headers?: Record<string, string>): Promise<Response> {
+  return exports.default.fetch(mcpRequest(message, token, headers));
 }
 
-export function mcpRequest(message: unknown, token?: string): Request {
+export function mcpRequest(message: unknown, token?: string, headers: Record<string, string> = {}): Request {
   return new Request("http://localhost:8787/mcp", {
     method: "POST",
     headers: {
@@ -38,6 +38,7 @@ export function mcpRequest(message: unknown, token?: string): Request {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
+      ...headers,
     },
     body: JSON.stringify(message),
   });

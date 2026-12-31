@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { callMcp } from "./mcp-client";
+import { defaultUser } from "./auth-helpers";
+import { callMcp, postMcp, readReply } from "./mcp-client";
 import reviewMd from "../skills/monthly-sales-review/SKILL.md?raw";
 import formatMd from "../skills/monthly-sales-review/references/summary-format.md?raw";
 
@@ -58,5 +59,54 @@ describe("the monthly-sales-review skill", () => {
   it("holds no company's data: no amounts, dates or order numbers", () => {
     // Every company gets the same text, so an example taken from one would reach all the others.
     for (const text of [body, formatMd]) expect(text).not.toMatch(/\bSO-\d|\b20\d\d-\d\d|\d,\d{3}|\bPKR\b/);
+  });
+});
+
+// The way an AI app reads a skill: list it, get its entry, fetch each file and check it.
+describe("serving the skill", () => {
+  const ROOT = "skill://monthly-sales-review";
+  type File = { uri: string; digest: string; size: number };
+  type Skill = { uri: string; frontmatter: Record<string, unknown>; resources: File[] };
+  const list = async () => ((await callMcp(1, "skills/list", {})) as { result: { skills: Skill[] } }).result.skills;
+
+  it("serves exactly the files we mean to, so a forgotten draft can't go out", async () => {
+    const skills = await list();
+    expect(skills.map((skill) => skill.uri)).toEqual([`${ROOT}/SKILL.md`]);
+    expect(skills[0]!.resources.map((file) => file.uri)).toEqual([`${ROOT}/SKILL.md`, `${ROOT}/references/summary-format.md`]);
+    expect(skills[0]!.frontmatter).toEqual({ name: "monthly-sales-review", description: headerField("description"), metadata: { version: "1.0.0" } });
+  });
+
+  it("gives the same entry for one skill as in the list, and none for an unknown address", async () => {
+    const got = (await callMcp(1, "skills/get", { uri: `${ROOT}/SKILL.md` })) as { result: { skill: Skill } };
+    expect(got.result.skill).toEqual((await list())[0]);
+    expect(await callMcp(1, "skills/get", { uri: "skill://company-secrets/SKILL.md" })).toMatchObject({ error: { code: -32602 } });
+  });
+
+  it("sends every file with the size and digest it promised", async () => {
+    for (const file of (await list())[0]!.resources) {
+      const { result } = (await callMcp(1, "resources/read", { uri: file.uri })) as { result: { contents: { text: string }[] } };
+      const bytes = new TextEncoder().encode(result.contents[0]!.text);
+      const hash = Buffer.from(await crypto.subtle.digest("SHA-256", bytes)).toString("hex");
+      expect({ uri: file.uri, digest: `sha256:${hash}`, size: bytes.byteLength }).toEqual(file);
+    }
+  });
+
+  it("tells current apps that it serves skills, and that no shared cache may keep an answer", async () => {
+    const { token } = await defaultUser();
+    const ask = async (method: string, params: Record<string, unknown> = {}) => {
+      // The 2026-07-28 form of a request. Only this version has the caching fields.
+      const _meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} };
+      const headers = { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": method, ...(params.uri ? { "Mcp-Name": String(params.uri) } : {}) };
+      return ((await readReply(await postMcp({ jsonrpc: "2.0", id: 1, method, params: { ...params, _meta } }, token, headers))) as { result: Record<string, unknown> }).result;
+    };
+    expect(await ask("server/discover")).toMatchObject({ capabilities: { extensions: { "io.modelcontextprotocol/skills": {} } } });
+    const uri = `${ROOT}/SKILL.md`;
+    for (const answer of [await ask("skills/list"), await ask("skills/get", { uri }), await ask("resources/read", { uri })]) {
+      expect(answer).toMatchObject({ ttlMs: 0, cacheScope: "private" });
+    }
+  });
+
+  it.each(["skills/list", "skills/get"])("asks for a sign-in before %s", async (method) => {
+    expect((await postMcp({ jsonrpc: "2.0", id: 1, method, params: { uri: `${ROOT}/SKILL.md` } })).status).toBe(401);
   });
 });

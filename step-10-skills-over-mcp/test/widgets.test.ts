@@ -11,7 +11,7 @@ const WIDGETS = [ORDERS_TABLE_URI, SALES_CHART_URI, ORDER_FORM_URI];
 describe("the widgets", () => {
   it("lists exactly these ui:// pages", async () => {
     const { result } = (await callMcp(1, "resources/list", {})) as Listed;
-    expect(result.resources.map((r) => r.uri).sort()).toEqual([...WIDGETS].sort());
+    expect(result.resources.map((r) => r.uri).filter((uri) => uri.startsWith("ui://")).sort()).toEqual([...WIDGETS].sort());
   });
 
   it.each(WIDGETS)("serves %s as one page that needs nothing from outside", async (uri) => {

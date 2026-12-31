@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createAuth } from "./auth/auth";
 import { acceptInvitationPage, chooseCompanyPage, consentPage, signInPage } from "./auth/pages";
+import { sharedSkills } from "./skills";
 import { resolveTenant, withTenant } from "./tenant";
 import { registerTools } from "./tools";
 import { registerWidgets } from "./widgets";
@@ -18,6 +19,7 @@ const handler = createMcpHandler(() => {
   // this server now answers from sales data.
   registerTools(server, env.AUTH_DB, { adapter: async () => (await auth.$context).adapter, baseURL: env.BETTER_AUTH_URL });
   registerWidgets(server);
+  sharedSkills.attach(server);
   return server;
 });
 
