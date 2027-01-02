@@ -23,10 +23,10 @@ export interface Company extends Connection {
   secrets: string[];
 }
 
-interface Data { customer: string; customerEmail: string; city: string; product: string; category: string; order: string; price: number; threshold: number; rule: string; description: string }
+interface Data { customer: string; customerEmail: string; city: string; product: string; category: string; order: string; price: number; threshold: number; rule: string; description: string; target: string }
 
-const FALCON: Data = { customer: "Falconcrest Stores", customerEmail: "buyer@falconcrest.example", city: "Falconabad", product: "Falcon Feather Lamp", category: "Falconry", order: "SO-71717", price: 7171, threshold: 717171, rule: "Falcon feathers may be returned within 71 days.", description: "A bedside lamp shaped like a falcon." };
-const HERON: Data = { customer: "Heronbay Mart", customerEmail: "buyer@heronbay.example", city: "Heronpur", product: "Heron Reed Basket", category: "Heronware", order: "SO-82828", price: 8282, threshold: 828282, rule: "Heron reeds may be returned within 82 days.", description: "A woven basket shaped like a heron." };
+const FALCON: Data = { customer: "Falconcrest Stores", customerEmail: "buyer@falconcrest.example", city: "Falconabad", product: "Falcon Feather Lamp", category: "Falconry", order: "SO-71717", price: 7171, threshold: 717171, rule: "Falcon feathers may be returned within 71 days.", description: "A bedside lamp shaped like a falcon.", target: "April 2026: sell 737373 PKR of falconware" };
+const HERON: Data = { customer: "Heronbay Mart", customerEmail: "buyer@heronbay.example", city: "Heronpur", product: "Heron Reed Basket", category: "Heronware", order: "SO-82828", price: 8282, threshold: 828282, rule: "Heron reeds may be returned within 82 days.", description: "A woven basket shaped like a heron.", target: "April 2026: sell 848484 PKR of heronware" };
 
 async function load(url: string, orgId: string, d: Data): Promise<void> {
   await asOwner(async (db) => {
@@ -37,6 +37,7 @@ async function load(url: string, orgId: string, d: Data): Promise<void> {
     await db.query("INSERT INTO orders (org_id, order_id, customer_id, order_date) VALUES ($1, 'SO-10001', 1, '2026-03-05'), ($1, $2, 1, '2026-04-02')", [orgId, d.order]);
     await db.query("INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price) VALUES ($1, 'SO-10001', 1, 1, $3), ($1, $2, 1, 2, $3)", [orgId, d.order, d.price]);
     await db.query("INSERT INTO company_settings (org_id, currency, fiscal_year_start_month, sales_threshold) VALUES ($1, 'PKR', 7, $2)", [orgId, d.threshold]);
+    await db.query("INSERT INTO company_playbook (org_id, sales_targets) VALUES ($1, $2)", [orgId, [d.target]]);
     await savePolicy(db, orgId, "returns", `# Returns\n1. ${d.rule}`);
     await embedProducts(db, orgId);
     await db.query("COMMIT");
@@ -48,11 +49,11 @@ async function company(name: string, tier: Company["tier"], data: Data): Promise
   const who = await connect(browser);
   const binding = tier === "shared" ? "HYPERDRIVE" : "HYPERDRIVE_RETAILER";
   await env.AUTH_DB.prepare("UPDATE tenants SET tier = ?, database_binding = ? WHERE org_id = ?").bind(tier, binding, who.orgId).run();
-  const { customer, customerEmail, city, product, category, order, price, threshold, rule, description } = data;
+  const { customer, customerEmail, city, product, category, order, price, threshold, rule, description, target } = data;
   return {
     ...who, browser, email, tier, binding, data,
     ownerUrl: tier === "shared" ? env.TEST_OWNER_URL : env.TEST_RETAILER_OWNER_URL,
-    secrets: [name, email, who.orgId, who.userId, customer, customerEmail, city, product, category, order, String(price), String(threshold), rule, description],
+    secrets: [name, email, who.orgId, who.userId, customer, customerEmail, city, product, category, order, String(price), String(threshold), rule, description, target],
   };
 }
 
@@ -77,7 +78,7 @@ export async function everythingOf({ orgId }: Company): Promise<unknown> {
   const rows = (url: string) =>
     asOwner(async (db) => {
       const found: Record<string, unknown> = {};
-      for (const table of ["categories", "products", "customers", "orders", "order_items", "company_settings", "policy_documents", "policy_passages"]) {
+      for (const table of ["categories", "products", "customers", "orders", "order_items", "company_settings", "company_playbook", "policy_documents", "policy_passages"]) {
         found[table] = (await db.query(`SELECT to_jsonb(t)::text AS row FROM ${table} t WHERE org_id = $1 ORDER BY 1`, [orgId])).rows;
       }
       return found;

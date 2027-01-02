@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { defaultUser } from "./auth-helpers";
 import { callMcp, postMcp, readReply } from "./mcp-client";
@@ -63,7 +64,8 @@ describe("the monthly-sales-review skill", () => {
 });
 
 // The way an AI app reads a skill: list it, get its entry, fetch each file and check it.
-describe("serving the skill", () => {
+// (The list also holds company-playbook, which comes from Neon: see playbook.test.ts.)
+describe.skipIf(!env.TEST_OWNER_URL)("serving the skill", () => {
   const ROOT = "skill://monthly-sales-review";
   type File = { uri: string; digest: string; size: number };
   type Skill = { uri: string; frontmatter: Record<string, unknown>; resources: File[] };
@@ -71,9 +73,9 @@ describe("serving the skill", () => {
 
   it("serves exactly the files we mean to, so a forgotten draft can't go out", async () => {
     const skills = await list();
-    expect(skills.map((skill) => skill.uri)).toEqual([`${ROOT}/SKILL.md`]);
+    expect(skills.map((skill) => skill.uri)).toEqual([`${ROOT}/SKILL.md`, "skill://company-playbook/SKILL.md"]);
     expect(skills[0]!.resources.map((file) => file.uri)).toEqual([`${ROOT}/SKILL.md`, `${ROOT}/references/summary-format.md`]);
-    expect(skills[0]!.frontmatter).toEqual({ name: "monthly-sales-review", description: headerField("description"), metadata: { version: "1.0.0" } });
+    expect(skills[0]!.frontmatter).toEqual({ name: "monthly-sales-review", description: headerField("description"), metadata: { version: "1.1.0" } });
   });
 
   it("gives the same entry for one skill as in the list, and none for an unknown address", async () => {
@@ -100,9 +102,9 @@ describe("serving the skill", () => {
       return ((await readReply(await postMcp({ jsonrpc: "2.0", id: 1, method, params: { ...params, _meta } }, token, headers))) as { result: Record<string, unknown> }).result;
     };
     expect(await ask("server/discover")).toMatchObject({ capabilities: { extensions: { "io.modelcontextprotocol/skills": {} } } });
-    const uri = `${ROOT}/SKILL.md`;
-    for (const answer of [await ask("skills/list"), await ask("skills/get", { uri }), await ask("resources/read", { uri })]) {
-      expect(answer).toMatchObject({ ttlMs: 0, cacheScope: "private" });
+    expect(await ask("skills/list")).toMatchObject({ ttlMs: 0, cacheScope: "private" });
+    for (const uri of [`${ROOT}/SKILL.md`, "skill://company-playbook/SKILL.md"]) {
+      for (const method of ["skills/get", "resources/read"]) expect(await ask(method, { uri }), `${method} ${uri}`).toMatchObject({ ttlMs: 0, cacheScope: "private" });
     }
   });
 

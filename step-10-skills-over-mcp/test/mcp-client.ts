@@ -59,7 +59,10 @@ export async function callTool(name: string, args: Record<string, unknown>, id =
 // The same, but it runs the Worker's code inside the test, so withEnv can swap a binding for it.
 // callTool goes through the Worker's own entrypoint, which always has the real bindings.
 export async function callToolHere(name: string, args: Record<string, unknown>, token: string): Promise<ToolReply["result"]> {
-  const request = mcpRequest({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, token);
-  const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, createExecutionContext());
-  return ((await readReply(response)) as ToolReply).result;
+  return ((await callMcpHere("tools/call", { name, arguments: args }, token)) as ToolReply).result;
+}
+
+export async function callMcpHere(method: string, params: unknown, token: string): Promise<unknown> {
+  const request = mcpRequest({ jsonrpc: "2.0", id: 1, method, params }, token);
+  return readReply(await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, createExecutionContext()));
 }

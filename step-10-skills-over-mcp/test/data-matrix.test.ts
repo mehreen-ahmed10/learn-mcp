@@ -15,7 +15,7 @@ import { answersOf, demoNames, loadZebra, SALES_CALLS, ZEBRA_ROWS, ZEBRA_SETTING
 // here, so a table or tool added later fails until it is covered.
 
 // These have a test of their own for two companies: test/company-tools.test.ts, test/policy-tools.test.ts, or below.
-const COMPANY_TOOLS = ["who_am_i", "list_company_members", "list_my_companies", "update_company_settings", "invite_member", "remove_member", "add_policy_document"];
+const COMPANY_TOOLS = ["who_am_i", "list_company_members", "list_my_companies", "update_company_settings", "update_company_playbook", "invite_member", "remove_member", "add_policy_document"];
 
 const REFUSED = "42501"; // Postgres: "new row violates row-level security policy"
 const POLICY = "(org_id = current_setting('app.tenant_id'::text, true))";
@@ -118,7 +118,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("data matrix", () => {
       };
       const data = (label: string) => answer(label).structuredContent as Record<string, any>; // any: each tool's answer has its own shape
 
-      const { company_settings: _settings, policy_documents: _documents, policy_passages: _passages, ...SALES_ROWS } = ZEBRA_ROWS; // describe_schema covers the sales tables only
+      const { company_settings: _settings, company_playbook: _playbook, policy_documents: _documents, policy_passages: _passages, ...SALES_ROWS } = ZEBRA_ROWS; // describe_schema covers the sales tables only
       // Everything of its own. These numbers were added up by hand (test/zebra.ts).
       expect(Object.fromEntries(data("describe_schema {}").tables.map((t: { name: string; rowsInYourCompany: number }) => [t.name, t.rowsInYourCompany]))).toEqual(SALES_ROWS);
       expect(data("get_company_settings {}").settings).toEqual(ZEBRA_SETTINGS);

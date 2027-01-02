@@ -18,7 +18,7 @@ import { adminsOnly, safely } from "./tool-helpers";
 //
 // This file holds the account tools (who_am_i, list_company_members), which read the
 // sign-in database (D1). member-tools.ts invites and removes people, company-tools.ts has the
-// company's settings, and the sales tools, which read Neon, are in sales-tools.ts,
+// company's settings and playbook, and the sales tools, which read Neon, are in sales-tools.ts,
 // order-tools.ts, create-order.ts and order-form.ts. search-tools.ts searches the policies and products by meaning,
 // and policy-tools.ts adds a policy.
 

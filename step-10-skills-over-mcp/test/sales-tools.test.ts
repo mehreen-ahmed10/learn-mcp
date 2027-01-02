@@ -25,7 +25,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("the sales tools", () => {
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         "answer_business_question", "compare_designs", "create_order", "describe_schema", "get_sales_summary", "list_company_members", "list_orders", "open_order_form", "who_am_i",
-        "list_my_companies", "get_company_settings", "update_company_settings", "invite_member", "remove_member",
+        "list_my_companies", "get_company_settings", "update_company_settings", "update_company_playbook", "invite_member", "remove_member",
         "search_sales_policy", "find_products", "add_policy_document",
       ].sort(),
     );

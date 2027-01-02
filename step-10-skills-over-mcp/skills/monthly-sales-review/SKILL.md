@@ -2,7 +2,7 @@
 name: monthly-sales-review
 description: Prepare a monthly sales review for the user's company from its Stockroom sales data, with a trend chart, the month's products, the customers and orders behind the change, and a short written summary with recommendations. Use when the user asks for a monthly review, a sales report, how a month went, or why sales went up or down in a month. Not for one number or one order, which a single tool answers.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Monthly sales review
@@ -49,7 +49,7 @@ Read `references/summary-format.md` and follow it. The rules that always hold:
 - **No sales in the month:** say so, name the last month with sales from the trend, and offer to review that one. Don't write a review of zeros.
 - **No sales in the month before:** leave out the comparison and say why.
 - **A tool fails:** try it once more. If it fails again, finish without that part and say what is missing.
-- **Targets, terms or sign-off:** if this server also offers a `company-playbook` skill, use it for them. If not, don't make up a target.
+- **Targets, terms or sign-off:** the company's own are in this server's `company-playbook` skill. Where it says "No content added yet", don't make one up: say that the company hasn't added one yet. If you can't open that skill, say so, and leave the target out.
 
 ## Limits
 

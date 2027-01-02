@@ -1,6 +1,7 @@
 import { env, withEnv } from "cloudflare:workers";
 import pg from "pg";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { PLAYBOOK_URI, readPlaybook } from "../../src/playbook";
 import { forTenant, tenantKey, tenantObjectName, type TenantContext } from "../../src/tenant";
 import { connect, signUp, type Connection } from "../auth-helpers";
 import { callMcp, callTool, callToolHere, postMcp, type ToolReply } from "../mcp-client";
@@ -34,6 +35,7 @@ const attacks = (me: Company, them: Company): Record<string, Args[]> => {
     list_my_companies: [{}],
     get_company_settings: [{}],
     update_company_settings: [{ sales_threshold: me.data.threshold }],
+    update_company_playbook: [{ sales_targets: [me.data.target] }, { sales_targets: [me.data.target], org_id: them.orgId }],
     invite_member: [{ email: them.email, role: "admin" }],
     remove_member: [{ email: them.email }],
     describe_schema: SALES_CALLS.describe_schema!,
@@ -156,10 +158,10 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
       type Pages = { result: { resources: { uri: string }[] } };
       const [mine, theirs] = await Promise.all([me, them].map(async (who) => (await callMcp(1, "resources/list", {}, who.token)) as Pages));
       expect(mine).toEqual(theirs);
-      // Besides the widgets there is one shared skill. If a later step adds another kind, this fails: attack it here.
-      expect(mine!.result.resources.map((r) => r.uri).filter((uri) => !uri.startsWith("ui://stockroom/"))).toEqual(["skill://monthly-sales-review/SKILL.md"]);
-      expect(mine!.result.resources.length).toBeGreaterThan(1);
-      for (const { uri } of mine!.result.resources) {
+      // Besides the widgets there are two skills. If a later step adds another kind, this fails: attack it here.
+      const uris = mine!.result.resources.map((r) => r.uri);
+      expect(uris.filter((uri) => !uri.startsWith("ui://stockroom/"))).toEqual(["skill://monthly-sales-review/SKILL.md", PLAYBOOK_URI]);
+      for (const uri of uris.filter((uri) => uri !== PLAYBOOK_URI)) { // the playbook differs on purpose: next test but one
         const [asMe, asThem] = await Promise.all([me, them].map((who) => callMcp(1, "resources/read", { uri }, who.token)));
         expect(asMe, uri).toHaveProperty("result");
         expect(JSON.stringify(asMe) === JSON.stringify(asThem), `${uri} is the same for both`).toBe(true);
@@ -167,15 +169,36 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
       }
     });
 
-    it("through skills: both companies are offered the same one, and a guessed one doesn't open", async () => {
+    it("through the company playbook: the same address gives each company only its own", async () => {
+      type Entry = { uri: string; frontmatter: unknown; resources: { digest: string; size: number }[] };
+      const ask = async (who: Company) => {
+        const [list, get, read] = await Promise.all([["skills/list", {}], ["skills/get", { uri: PLAYBOOK_URI }], ["resources/read", { uri: PLAYBOOK_URI }]].map(([method, params]) => callMcp(1, method as string, params, who.token)));
+        const entry = (list as { result: { skills: Entry[] } }).result.skills.find((skill) => skill.uri === PLAYBOOK_URI)!;
+        expect((get as { result: { skill: Entry } }).result.skill).toEqual(entry);
+        return { replies: [list, get, read], entry, text: (read as { result: { contents: { text: string }[] } }).result.contents[0]!.text };
+      };
+      const [mine, theirs] = await Promise.all([ask(me), ask(them)]);
+      for (const reply of mine.replies) expect(leaked(them, reply)).toEqual([]);
+      // Each really got its own, so there was something to leak.
+      expect(mine.text).toContain(me.data.target);
+      expect(theirs.text).toContain(them.data.target);
+      // The digest differs, as the contents do. Everything else in the entry is the same words for everyone.
+      expect(mine.entry.resources[0]!.digest).not.toBe(theirs.entry.resources[0]!.digest);
+      expect(mine.entry.frontmatter).toEqual(theirs.entry.frontmatter);
+
+      // One guard at a time: without the filter row-level security holds, and without row-level security the filter does.
+      const [unfiltered, cut] = await withoutFilters(() => readPlaybook(context(me)));
+      expect(cut).toBe(1);
+      expect(unfiltered.sales_targets).toEqual([me.data.target]);
+      expect((await withoutRls(() => readPlaybook(context(me)))).sales_targets).toEqual([me.data.target]);
+    });
+
+    it("through skills: the shared one is the same for both, and a guessed one doesn't open", async () => {
       const shared = "skill://monthly-sales-review/SKILL.md";
-      for (const [method, params] of [["skills/list", {}], ["skills/get", { uri: shared }]] as const) {
-        const [asMe, asThem] = await Promise.all([me, them].map((who) => callMcp(1, method, params, who.token)));
-        expect(asMe, method).toHaveProperty("result");
-        expect(asMe, method).toEqual(asThem);
-        expect(leaked(them, asMe), method).toEqual([]);
-      }
-      for (const uri of [`skill://${them.orgId}/SKILL.md`, `skill://monthly-sales-review/../${them.orgId}/SKILL.md`, `${shared}?org=${them.orgId}`, `skill://${them.orgId}/monthly-sales-review/SKILL.md`]) {
+      const [asMe, asThem] = await Promise.all([me, them].map((who) => callMcp(1, "skills/get", { uri: shared }, who.token)));
+      expect(asMe).toHaveProperty("result");
+      expect(asMe).toEqual(asThem);
+      for (const uri of [`skill://${them.orgId}/SKILL.md`, `skill://monthly-sales-review/../${them.orgId}/SKILL.md`, `${shared}?org=${them.orgId}`, `skill://${them.orgId}/monthly-sales-review/SKILL.md`, `skill://${them.orgId}/company-playbook/SKILL.md`, `skill://company-playbook/${them.orgId}/SKILL.md`, `${PLAYBOOK_URI}?org_id=${them.orgId}`]) {
         for (const method of ["skills/get", "resources/read"]) {
           const reply = await callMcp(1, method, { uri }, me.token);
           expect(reply, `${method} ${uri}`).toHaveProperty("error");
@@ -217,7 +240,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("one company can't reach another", () => {
     });
 
     it("with the WHERE clause gone from the query: row-level security still blocks it", async () => {
-      for (const table of ["categories", "products", "customers", "orders", "order_items", "company_settings", "policy_documents", "policy_passages"]) {
+      for (const table of ["categories", "products", "customers", "orders", "order_items", "company_settings", "company_playbook", "policy_documents", "policy_passages"]) {
         const rows = await forTenant(context(me), async (db) => (await db.query<{ org_id: string }>(`SELECT * FROM ${table}`)).rows);
         expect(rows.length, table).toBeGreaterThan(0);
         expect(rows.filter((row) => row.org_id !== me.orgId), table).toEqual([]);
