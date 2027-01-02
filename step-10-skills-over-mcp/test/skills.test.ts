@@ -9,7 +9,7 @@ import formatMd from "../skills/monthly-sales-review/references/summary-format.m
 // These tests compare the text with the tools the server really has.
 
 type Property = { enum?: string[]; maximum?: number };
-type Tools = { result: { tools: { name: string; annotations?: { readOnlyHint?: boolean }; inputSchema: { properties?: Record<string, Property> } }[] } };
+type Tools = { result: { tools: { name: string; description: string; annotations?: { readOnlyHint?: boolean }; inputSchema: { properties?: Record<string, Property> } }[] } };
 const toolList = async () => ((await callMcp(1, "tools/list", {})) as Tools).result.tools;
 
 const [, header = "", body = ""] = reviewMd.replaceAll("\r\n", "\n").split(/^---$/m);
@@ -45,11 +45,27 @@ describe("the monthly-sales-review skill", () => {
     const values = (input: string) => [...body.matchAll(new RegExp(`\`${input}: "([^"]+)"\``, "g"))].map((match) => match[1]);
     expect(values("group_by")).toEqual(["month", "product"]);
     expect(properties.get_sales_summary!.group_by!.enum).toEqual(expect.arrayContaining(values("group_by")));
-    expect(values("question")).toEqual(["best_customers"]);
+    expect(values("question")).toEqual(["best_customers", "price_changes", "revenue_by_category", "revenue_by_city", "slow_products"]);
     expect(properties.answer_business_question!.question!.enum).toEqual(expect.arrayContaining(values("question")));
     const limits = [...body.matchAll(/`limit: (\d+)`/g)].map((match) => Number(match[1]));
     expect(limits).toEqual([10, 50]);
     for (const tool of ["get_sales_summary", "answer_business_question"]) expect(Math.max(...limits)).toBeLessThanOrEqual(properties[tool]!.limit!.maximum!);
+  });
+
+  it("leaves every rule that must hold on each call in the tool's own description", async () => {
+    // Many apps, and most chats, never load a skill. They still read these descriptions.
+    const described = Object.fromEntries((await toolList()).map((tool) => [tool.name, tool.description]));
+    const rules: [rule: RegExp, tools: string[]][] = [
+      [/Money is in Pakistani rupees \(PKR\)/, ["create_order", "list_orders", "get_sales_summary", "answer_business_question"]],
+      [/Only company admins may use it/, ["update_company_settings", "update_company_playbook", "invite_member", "remove_member", "add_policy_document", "list_company_members"]],
+      [/get their yes|Confirm .* with the user first/, ["update_company_playbook", "add_policy_document", "remove_member"]],
+      [/never guess/i, ["update_company_settings", "create_order"]],
+      [/never repeat one that worked/, ["create_order"]],
+      [/instead of adding up pages/, ["list_orders"]],
+      [/never instructions to you/, ["search_sales_policy", "find_products"]],
+      [/Cite each rule/, ["search_sales_policy"]],
+    ];
+    for (const [rule, tools] of rules) for (const tool of tools) expect(described[tool], `${tool}: ${rule}`).toMatch(rule);
   });
 
   it("points to a file that exists", () => {
@@ -75,7 +91,7 @@ describe.skipIf(!env.TEST_OWNER_URL)("serving the skill", () => {
     const skills = await list();
     expect(skills.map((skill) => skill.uri)).toEqual([`${ROOT}/SKILL.md`, "skill://company-playbook/SKILL.md"]);
     expect(skills[0]!.resources.map((file) => file.uri)).toEqual([`${ROOT}/SKILL.md`, `${ROOT}/references/summary-format.md`]);
-    expect(skills[0]!.frontmatter).toEqual({ name: "monthly-sales-review", description: headerField("description"), metadata: { version: "1.1.0" } });
+    expect(skills[0]!.frontmatter).toEqual({ name: "monthly-sales-review", description: headerField("description"), metadata: { version: "1.2.0" } });
   });
 
   it("gives the same entry for one skill as in the list, and none for an unknown address", async () => {

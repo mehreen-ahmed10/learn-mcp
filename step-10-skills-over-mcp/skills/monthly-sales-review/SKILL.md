@@ -2,7 +2,7 @@
 name: monthly-sales-review
 description: Prepare a monthly sales review for the user's company from its Stockroom sales data, with a trend chart, the month's products, the customers and orders behind the change, and a short written summary with recommendations. Use when the user asks for a monthly review, a sales report, how a month went, or why sales went up or down in a month. Not for one number or one order, which a single tool answers.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Monthly sales review
@@ -17,7 +17,7 @@ Show the owner of a small distributor how one month went, why, and what to do ne
 
 ## 2. Get the numbers
 
-Make these calls in this order. The first, second and fifth open a screen. The other two answer in words only, so that the chat isn't full of charts.
+Make these calls in this order. The first, second and fifth open a screen. The other two answer in words only, so that the chat isn't full of charts. That is why this review ranks customers with `answer_business_question`, although a question about customers alone would use the chart.
 
 1. **The trend.** `get_sales_summary` with `group_by: "month"`, `from` the first day of the month five months before, and `to` the last day of the month. This gives six months, the month and the one before it included. Its `totals` cover all six months, so never report them as the month's.
 2. **What sold.** `get_sales_summary` with `group_by: "product"`, `from` and `to` the first and last day of the month, and `limit: 10`. Here `totals` are the month's own revenue, orders and average order.
@@ -27,12 +27,17 @@ Make these calls in this order. The first, second and fifth open a screen. The o
 
 The month's revenue in call 1 and in call 2 must be the same. If they differ, an order was probably added in between: make both calls again.
 
+If these calls don't show where the change came from, ask one more question in words, with `answer_business_question`. Choose the one that fits:
+
+- `question: "price_changes"` when a new price could explain it. Ask it for both months together.
+- `question: "revenue_by_category"` or `question: "revenue_by_city"` when many customers changed a little. Ask it for each month, and compare.
+- `question: "slow_products"` when the user wants to know what didn't sell. Ask it for the month.
+
 ## 3. Choose the screens
 
 - Three screens are enough: the trend chart, the product chart and the table of that customer's orders. Open another only if the user asks.
 - Don't repeat in words what a screen already shows. Say what it means.
 - If the app shows no screens, put the six months in a small text table instead.
-- Never turn pages in the table to add up orders. Totals come from `get_sales_summary`.
 
 ## 4. Write the summary
 

@@ -185,7 +185,7 @@ export function registerOrderTools(server: McpServer): void {
     {
       title: "Summarize sales",
       description:
-        "Show the user's company's sales as a bar chart on the screen, with one bar for each month, product or customer, optionally for a date range. It gives each bar's revenue, share, and orders or units, plus totals for the whole period. Use this to compare, rank or follow sales over time, such as \"how were sales by month?\", \"what sells best?\" or \"who are our biggest customers?\". For individual orders, use list_orders. For one single number, such as \"what was our revenue in March?\", or for cities, categories, quiet customers, slow products or price changes, use answer_business_question. Say what stands out, and don't repeat every number when the chart is on the screen. Money is in Pakistani rupees (PKR).",
+        "Show the user's company's sales as a bar chart on the screen, with one bar for each month, product or customer, optionally for a date range. It gives each bar's revenue, share, and orders or units, plus totals for the whole period. Use this to compare, rank or follow sales over time, such as \"how were sales by month?\", \"what sells best?\" or \"who are our biggest customers?\". For individual orders, use list_orders. For one single number, such as \"what was our revenue in March?\", or any other sales question, use answer_business_question. Say what stands out, and don't repeat every number when the chart is on the screen. Money is in Pakistani rupees (PKR).",
       inputSchema: summaryInput,
       outputSchema: salesSummaryOutput,
       widget: SALES_CHART_URI,
